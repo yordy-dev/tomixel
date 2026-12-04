@@ -60,7 +60,9 @@ export class Compositor {
   private sourcePixels: { width: number; height: number };
   private context: CanvasRenderingContext2D;
 
-  constructor(private screen: HTMLVideoElement | null, private camera: HTMLVideoElement | null, private settings: Settings, private crop?: CaptureArea, private cursorMapping = true, private cameraEffects: CameraEffectsProcessor | null = null) {
+  constructor(private screen: HTMLVideoElement | null, private camera: HTMLVideoElement | null, private settings: Settings, private crop?: CaptureArea, private cursorMapping = true, private cameraEffects: CameraEffectsProcessor | null = null, initialPosition: { x: number; y: number } | null = null) {
+    // Seed the first canvas frame from the same position as the native bubble.
+    this.position = initialPosition;
     const source = screen || camera;
     const sourceWidth = Math.max(2, (source?.videoWidth || 1920) * (screen && crop ? crop.width : 1));
     const sourceHeight = Math.max(2, (source?.videoHeight || 1080) * (screen && crop ? crop.height : 1));

@@ -87,6 +87,7 @@ export interface DesktopAPI {
   openFolder(id?: string): Promise<void>; status(s: Status): Promise<void>; layout(page: string): Promise<void>;
   stageLayout(page: string): Promise<void>; revealLayout(): Promise<void>;
   close(): Promise<void>; minimize(): Promise<void>; bubble(show: boolean, fullscreen?: boolean): Promise<void>; bubbleConfig(): Promise<Settings>;
+  bubblePosition(): Promise<{ x: number; y: number }>;
   cameraAction(action: CameraAction): Promise<Settings>; chooseCameraImage(): Promise<Settings | null>;
   chooseCameraBackground(): Promise<Settings | null>;
   setFullscreenScale(value: number): Promise<Settings>;

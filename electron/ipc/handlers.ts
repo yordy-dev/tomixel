@@ -56,6 +56,7 @@ export function registerIPC() {
     }
   };
   handle('bubble-config-current', () => windows.bubbleSettings(preferences.settings), false, true);
+  handle('bubble-position-current', () => windows.getBubblePosition(preferences.settings));
   handle('teleprompter-show', () => { if (state.phase !== 'finishing') windows.showTeleprompter(preferences.settings); });
   handle('teleprompter-hide', () => windows.hideTeleprompter(), false, true);
   ipcMain.handle('teleprompter-drag', (event, action) => {

@@ -21,6 +21,7 @@ const api: DesktopAPI = {
   openFolder: id => ipcRenderer.invoke('open-folder', id), status: s => ipcRenderer.invoke('status', s), layout: page => ipcRenderer.invoke('layout', page),
   stageLayout: page => ipcRenderer.invoke('stage-layout', page), revealLayout: () => ipcRenderer.invoke('reveal-layout'),
   close: () => ipcRenderer.invoke('close'), minimize: () => ipcRenderer.invoke('minimize'), bubble: (show, fullscreen) => ipcRenderer.invoke('bubble', show, fullscreen), bubbleConfig: () => ipcRenderer.invoke('bubble-config-current'),
+  bubblePosition: () => ipcRenderer.invoke('bubble-position-current'),
   cameraAction: action => ipcRenderer.invoke('camera-action', action), chooseCameraImage: () => ipcRenderer.invoke('camera-image'), chooseCameraBackground: () => ipcRenderer.invoke('camera-background-image'),
   setFullscreenScale: value => ipcRenderer.invoke('camera-scale', value),
   moveBubble: delta => ipcRenderer.invoke('bubble-move', delta),

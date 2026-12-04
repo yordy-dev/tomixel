@@ -339,7 +339,7 @@ export class RecorderEngine {
       // Keep the native camera track in the recording path. The compositor
       // applies effects directly to the destination frame, preserving timing
       // and the camera's real resolution.
-      const [screenVideo, cameraVideo] = await Promise.all([this.screenStream ? playable(this.screenStream) : null, this.camStream ? playable(this.camStream) : null]);
+      const [screenVideo, cameraVideo, cameraPosition] = await Promise.all([this.screenStream ? playable(this.screenStream) : null, this.camStream ? playable(this.camStream) : null, window.desktop.bubblePosition()]);
       if (token !== this.runToken) { [screenVideo, cameraVideo].forEach(v => { if (v) { v.pause(); v.srcObject = null; } }); return; }
       const actualCameraFps = Math.max(1, Math.round(this.camStream?.getVideoTracks()[0]?.getSettings().frameRate || this.settings.cameraFps));
       const cameraParticipates = !!cameraVideo && this.settings.cameraView !== 'image';
@@ -348,7 +348,7 @@ export class RecorderEngine {
       // behind the microphone and divided the available detail across copies.
       const outputFps = cameraParticipates ? Math.min(this.settings.screenFps, actualCameraFps) : this.settings.screenFps;
       const compositorSettings = outputFps === this.settings.screenFps ? this.settings : { ...this.settings, screenFps: outputFps };
-      this.compositor = new Compositor(screenVideo, cameraVideo, compositorSettings, crop, sourceId.startsWith('screen:'), this.cameraEffects);
+      this.compositor = new Compositor(screenVideo, cameraVideo, compositorSettings, crop, sourceId.startsWith('screen:'), this.cameraEffects, cameraPosition);
       const master = this.compositor.masterResolution, delivery = this.compositor.deliveryResolution;
       this.update({ masterResolution: `${master.width}×${master.height}`, deliveryResolution: `${delivery.width}×${delivery.height}`, sharpZoomLimit: this.compositor.sharpZoom });
       this.compositor.updateCursor(await window.desktop.cursor(displayId));

@@ -243,6 +243,7 @@ export class Windows {
     else if (!this.mainHiddenByUser) { if (controller) this.refreshProtection(this.main); this.main.showInactive(); if (this.controllerPinned) this.reinforceOverlay(this.main); }
   }
   bubbleSettings(s: Settings): Settings { return this.forceBubbleFullscreen ? { ...s, cameraView: 'fullscreen' } : s; }
+  getBubblePosition(s: Settings) { return this.positions.camera || { x: s.position.endsWith('right') ? 1 : 0, y: s.position.startsWith('top') ? 0 : 1 }; }
   showBubble(show: boolean, s: Settings, forceFullscreen = false) {
     if (!show) { this.camera?.destroy(); this.camera = null; this.bubbleFullscreen = false; this.forceBubbleFullscreen = false; this.bubbleBounds = null; return; }
     this.forceBubbleFullscreen = forceFullscreen;
@@ -250,7 +251,7 @@ export class Windows {
     const size = { small: 202, medium: 290, large: 360 }[s.size];
     const area = screen.getDisplayMatching(this.main.getBounds()).workArea;
     const height = size + 24;
-    this.bubblePosition = this.positions.camera || { x: s.position.endsWith('right') ? 1 : 0, y: s.position.startsWith('top') ? 0 : 1 };
+    this.bubblePosition = this.getBubblePosition(s);
     this.camera = this.create(size, size + 24, true);
     // The camera is a recording overlay. It must remain visible over the
     // selected application even when the separate controller is allowed to
