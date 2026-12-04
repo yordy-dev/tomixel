@@ -103,3 +103,35 @@ test('WebM duration is inserted into real Chromium header, without buffering vid
   const id = await store.begin(); await store.append(id, Uint8Array.from(header).buffer); await store.finish(id, 12.5);
   const data = await fs.readFile(store.getPath(id)); assert.equal(data.readDoubleBE(patch.offset), 12500);
 });
+
+test('Vertical sources and framing edits survive saving and are removed with their take', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tomixel-sources-'));
+  try {
+    const store = new RecordingStore(root); await store.init();
+    const id = await store.begin(); await store.append(id, Uint8Array.from([1,2,3]).buffer);
+    assert.throws(() => store.appendSource('../escape','screen',new ArrayBuffer(1)));
+    await assert.rejects(store.appendSource(id,'bad',new ArrayBuffer(1)));
+    for (const kind of ['screen','camera']) await store.appendSource(id,kind,Uint8Array.from([4,5,6]).buffer);
+    const meta={version:1,duration:2,screen:{width:640,height:360},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5}]};
+    await store.finishSources(id,meta,2); const take=await store.finish(id,2); assert.equal(take.hasSources,true); assert.equal(take.size,9);
+    const format={output:'vertical',cameraShare:35,base:'fit',ranges:[{id:'one',start:.5,end:1,mode:'follow',center:{x:.5,y:.5}}]};
+    await store.saveFormat(id,format); await store.save(id,'Vertical draft');
+    const reopened=new RecordingStore(root); await reopened.init(); assert.deepEqual(reopened.list()[0].format,format); assert.equal((await reopened.sources.read(id)).cursor.length,2);
+    const sourceFolder=reopened.sources.folder(id); await reopened.remove(id); await assert.rejects(fs.stat(sourceFolder));
+    const old=await reopened.begin(); await reopened.append(old,Uint8Array.from([1]).buffer); await reopened.finish(old,1); await assert.rejects(reopened.saveFormat(old,format)); assert.equal(reopened.list()[0].format,undefined);
+  } finally { await fs.rm(root,{recursive:true,force:true}); }
+});
+test('Streaming muxer writes honor positions and reject invalid offsets',async()=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'tomixel-source-offset-'));
+  try{
+    const store=new RecordingStore(root);await store.init();const id=await store.begin();
+    await store.appendSource(id,'screen',Uint8Array.from([1,2,3]).buffer,0);
+    await store.appendSource(id,'screen',Uint8Array.from([9]).buffer,1);
+    await store.appendSource(id,'screen',Uint8Array.from([4]).buffer,3);
+    assert.deepEqual([...await fs.readFile(store.sources.file(id,'screen'))],[1,9,3,4]);
+    const header=Buffer.from('1a45dfa39f4286810142f7810142f2810442f381084282847765626d42878104428581021853806701ffffffffffffff1549a966992ad7b1830f42404d80864368726f6d655741864368726f6d651654ae6b80','hex');
+    await store.appendSource(id,'camera',Uint8Array.from(header).buffer,0);assert.equal((await fs.stat(store.sources.file(id,'camera'))).size,header.length);
+    for(const offset of [-1,Infinity,1.5])await assert.rejects(store.appendSource(id,'screen',Uint8Array.from([5]).buffer,offset));
+    await store.abort(id);await assert.rejects(fs.stat(store.sources.folder(id)));
+  }finally{await fs.rm(root,{recursive:true,force:true});}
+});

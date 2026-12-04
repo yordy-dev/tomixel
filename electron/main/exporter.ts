@@ -2,11 +2,14 @@ import { dialog } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import ffmpegStatic from 'ffmpeg-static';
 import type { CutRange, Recording, Settings } from '../../shared/types';
 import { validTitle, type RecordingStore } from './storage';
 import { keptSegments, normalizeCuts } from './cuts';
 import { normalizedAudioFilter } from './audio-level';
+import { normalizeFormat } from '../../shared/reframe';
+import { cropCommands, verticalGraph } from './vertical-export';
 
 function ffmpegPath() {
   if (!ffmpegStatic) throw new Error('El conversor MP4 no está disponible.');
@@ -16,9 +19,9 @@ function safeFilename(title: string) {
   const cleaned = title.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/g, '').slice(0, 120) || 'Grabación';
   return /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(cleaned) ? `Video ${cleaned}` : cleaned;
 }
-function run(args: string[], duration: number, progress?: (percent: number) => void, signal?: AbortSignal) {
+function run(args: string[], duration: number, progress?: (percent: number) => void, signal?: AbortSignal, cwd?: string) {
   return new Promise<void>((resolve, reject) => {
-    const child = spawn(ffmpegPath(), args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(ffmpegPath(), args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
     let canceled = false;
     const abort = () => { canceled = true; child.kill(); };
@@ -60,10 +63,11 @@ function editFilter(segments: CutRange[], audio: boolean, scale: string, audioFi
   filters.push(scale ? `[vconcat]${scale}[vout]` : '[vconcat]null[vout]');
   return filters.join(';');
 }
-export async function exportMp4(store: RecordingStore, recording: Recording, title: unknown, cutsInput: unknown, durationInput: unknown, resolution: Settings['captureResolution'] = '1080p', progress?: (percent: number) => void, signal?: AbortSignal) {
+export async function exportMp4(store: RecordingStore, recording: Recording, title: unknown, cutsInput: unknown, durationInput: unknown, resolution: Settings['captureResolution'] = '1080p', progress?: (percent: number) => void, signal?: AbortSignal, formatInput?: unknown) {
   const name = validTitle(title);
   if (typeof durationInput !== 'number' || !Number.isFinite(durationInput) || durationInput <= 0 || (recording.duration > 0 && durationInput > recording.duration + .5)) throw new Error('La duración del video no es válida.');
   const cuts = normalizeCuts(cutsInput, durationInput);
+  const format = normalizeFormat(formatInput ?? recording.format, durationInput);
   const segments = keptSegments(cuts, durationInput);
   const choice = await dialog.showSaveDialog({
     title: 'Exportar como MP4',
@@ -74,6 +78,7 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
   const destination = path.resolve(choice.filePath.endsWith('.mp4') ? choice.filePath : `${choice.filePath}.mp4`);
   const temporary = `${destination}.${Date.now()}.partial.mp4`;
   const previous = `${destination}.${Date.now()}.previous.mp4`;
+  let workspace: string | undefined;
   await fs.mkdir(path.dirname(destination), { recursive: true });
   try {
     const input = store.getPath(recording.id);
@@ -84,7 +89,17 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
     const outputDuration = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0);
     const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', temporary];
     const resize = scale ? ['-vf', scale] : [];
-    if (!cuts.length) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
+    if (format.output === 'vertical') {
+      const independent = await store.sources.read(recording.id);
+      if (!independent || !recording.hasSources) throw new Error('Esta toma no contiene las fuentes necesarias para vertical. Elige el original o graba una toma nueva con cámara.');
+      const meta = { ...independent, duration: durationInput };
+      workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tomixel-vertical-'));
+      const audio = await hasAudio(input), width = resolution === '2160p' ? 2160 : resolution === '1440p' ? 1440 : 1080;
+      await fs.writeFile(path.join(workspace, 'cursor.cmd'), cropCommands(meta, format, width));
+      await fs.writeFile(path.join(workspace, 'filters.txt'), verticalGraph(meta,format,width,segments,audio,audioFilter));
+      await run(['-hide_banner','-loglevel','error','-y','-i',input,'-i',store.getSourcePath(recording.id,'screen'),'-i',store.getSourcePath(recording.id,'camera'),'-filter_complex_threads','2','-filter_complex_script',path.join(workspace,'filters.txt'),'-map','[vout]',...(audio?['-map','[aout]']:[]),'-threads','4',...encode],outputDuration,progress,signal,workspace);
+    }
+    else if (!cuts.length) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
     else if (segments.length === 1) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-ss', segments[0].start.toFixed(3), '-t', (segments[0].end - segments[0].start).toFixed(3), '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
     else {
       const audio = await hasAudio(input);
@@ -99,5 +114,7 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
   } catch (error) {
     await fs.rm(temporary, { force: true }).catch(() => {});
     throw error;
+  } finally {
+    if (workspace) await fs.rm(workspace, { recursive: true, force: true }).catch(() => {});
   }
 }

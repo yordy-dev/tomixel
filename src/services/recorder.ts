@@ -10,6 +10,7 @@ import rnnoiseWasmPath from '@sapphi-red/web-noise-suppressor/rnnoise.wasm?url';
 import rnnoiseSimdWasmPath from '@sapphi-red/web-noise-suppressor/rnnoise_simd.wasm?url';
 import { recordingBitrate } from './media-quality';
 import { transitionWindow } from '../utils/window-transition';
+import { ReframeCapture } from './reframe-capture';
 export { recordingBitrate } from './media-quality';
 
 let gtcrnBinaryTask: Promise<ArrayBuffer> | null = null;
@@ -58,6 +59,7 @@ export class RecorderEngine {
   private nodes: AudioNode[] = [];
   private compositor: Compositor | null = null;
   private recorder: MediaRecorder | null = null;
+  private reframeCapture: ReframeCapture | null = null;
   private interval: number | undefined;
   private started = 0;
   private accumulated = 0;
@@ -86,8 +88,8 @@ export class RecorderEngine {
   }
   report(error: unknown) { this.update({ error: mediaError(error) }); }
   clearError() { this.update({ error: '', warning: '' }); }
-  configure(settings: Settings) { this.settings = settings; this.compositor?.configure(settings); this.cameraEffects?.configure(settings); }
-  hideCamera() { if (this.compositor) this.compositor.cameraVisible = false; this.update({ camera: false }); void window.desktop.bubble(false); void this.publish(); }
+  configure(settings: Settings) { this.settings = settings; this.compositor?.configure(settings); this.cameraEffects?.configure(settings); this.reframeCapture?.cameraVisible(this.value.camera && settings.cameraEnabled && settings.cameraView !== 'image'); }
+  hideCamera() { if (this.compositor) this.compositor.cameraVisible = false; this.reframeCapture?.cameraVisible(false); this.update({ camera: false }); void window.desktop.bubble(false); void this.publish(); }
   skipCountdown() { if (this.value.phase === 'countdown') { this.countdownSkipped = true; this.wakeCountdown?.(); } }
   private async publish() { await window.desktop.status({ phase: this.value.phase, elapsed: this.value.elapsed, mic: this.value.mic, camera: this.value.camera }); }
   async enumerate() {
@@ -356,6 +358,7 @@ export class RecorderEngine {
           if (inFlight || !this.compositor) return; inFlight = true;
           void window.desktop.cursor(displayId).then(cursor => {
             this.compositor?.updateCursor(cursor);
+            if (this.value.phase === 'recording') this.reframeCapture?.sample(cursor, this.accumulated + (performance.now() - this.started) / 1000);
             const zoom = this.compositor?.zoom || 100; if (zoom !== this.value.zoom) this.publishZoom(zoom);
           }).catch(() => {}).finally(() => { inFlight = false; });
         }, outputFps === 60 ? 16 : 24);
@@ -388,6 +391,11 @@ export class RecorderEngine {
       if (!mime) throw new Error('Ningún códec WebM compatible está disponible.');
       const dimensions = output.getVideoTracks()[0]?.getSettings();
       const width = dimensions?.width || master.width, height = dimensions?.height || master.height;
+      if (this.screenStream && this.camStream && this.settings.cameraView !== 'image') {
+        this.reframeCapture = new ReframeCapture(this.screenStream, this.camStream, this.settings, crop, sourceId.startsWith('screen:'), warning => this.update({ warning }), () => this.accumulated + (this.value.phase === 'recording' ? (performance.now() - this.started) / 1000 : 0));
+        await this.reframeCapture.prepare(outputFps,this.settings.quality);
+        if (token !== this.runToken) return;
+      }
       this.update({ phase: 'countdown', countdown: this.settings.countdown }); await this.publish();
       this.countdownSkipped = false;
       for (let n = this.settings.countdown; n > 0; n--) {
@@ -409,6 +417,8 @@ export class RecorderEngine {
       this.recorder = new MediaRecorder(output, { mimeType: mime, videoBitsPerSecond: recordingBitrate(width, height, this.settings.screenFps, this.settings.quality), audioBitsPerSecond: 192000 });
       const id = await window.desktop.begin(); pendingId = id;
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
+      await this.reframeCapture?.start(id,this.value.camera);
+      if (token !== this.runToken) { await window.desktop.abort(id); return; }
       this.queue = Promise.resolve(); this.pendingBytes = 0; this.writeError = '';
       const recorder = this.recorder;
       this.completion = new Promise<Recording>((resolve, reject) => {
@@ -426,6 +436,8 @@ export class RecorderEngine {
           if (this.value.phase === 'recording') this.accumulated += (performance.now() - this.started) / 1000;
           const elapsed = this.accumulated;
           this.update({ phase: 'finishing', elapsed }); await this.publish();
+          const auxiliary = this.reframeCapture; this.reframeCapture = null;
+          try { await auxiliary?.finish(elapsed); } catch { auxiliary?.dispose(); this.update({ warning: 'El vertical no se pudo preparar. Se conserva el video horizontal con su audio.' }); }
           this.release(); await window.desktop.bubble(false);
           try {
             await this.queue;
@@ -439,6 +451,7 @@ export class RecorderEngine {
       // Attach rejection handling immediately for hardware-triggered stops.
       void this.completion.catch(e => this.report(e));
       this.compositor?.resetFrameHealth(); recorder.start(1000); pendingId = null; this.started = performance.now(); this.accumulated = 0;
+      this.reframeCapture?.resume();
       await transitionWindow('controller', () => { this.update({ phase: 'recording', countdown: 0 }); this.startMeter(); });
       await this.publish();
       if (this.camStream) await window.desktop.bubble(true);
@@ -451,12 +464,12 @@ export class RecorderEngine {
     }
   }
   pause() {
-    if (this.recorder?.state === 'recording') { this.recorder.pause(); this.accumulated += (performance.now() - this.started) / 1000; this.update({ phase: 'paused', elapsed: this.accumulated }); }
-    else if (this.recorder?.state === 'paused') { this.recorder.resume(); this.started = performance.now(); this.update({ phase: 'recording' }); }
+    if (this.recorder?.state === 'recording') { this.recorder.pause(); this.reframeCapture?.pause(); this.accumulated += (performance.now() - this.started) / 1000; this.update({ phase: 'paused', elapsed: this.accumulated }); }
+    else if (this.recorder?.state === 'paused') { this.recorder.resume(); this.reframeCapture?.resume(); this.started = performance.now(); this.update({ phase: 'recording' }); }
     void this.publish();
   }
   toggleMic() { if (!this.micStream) return; const on = !this.value.mic; this.micStream.getAudioTracks().forEach(t => { t.enabled = on; }); this.update({ mic: on }); void this.publish(); }
-  toggleCamera() { if (!this.camStream || !this.compositor) return; const on = !this.value.camera; this.compositor.cameraVisible = on; this.update({ camera: on }); if (this.screenStream) void window.desktop.bubble(on); void this.publish(); }
+  toggleCamera() { if (!this.camStream || !this.compositor) return; const on = !this.value.camera; this.compositor.cameraVisible = on; this.reframeCapture?.cameraVisible(on && this.settings.cameraView !== 'image'); this.update({ camera: on }); if (this.screenStream) void window.desktop.bubble(on); void this.publish(); }
   private publishZoom(zoom: number) {
     if (zoom === this.requestedZoom) return;
     const previousLayout = this.requestedZoom > 100 ? 'controller-zoom' : 'controller';
@@ -486,6 +499,7 @@ export class RecorderEngine {
   suspend() { this.generation++; this.release(); this.requestedZoom = 100; this.update({ ready: false, cameraStream: null, previewStream: null, mic: false, camera: false, level: 0, zoom: 100 }); }
   private release() {
     clearInterval(this.interval); this.interval = undefined;
+    this.reframeCapture?.dispose(); this.reframeCapture = null;
     this.compositor?.dispose(); this.compositor = null; this.stopCameraPreview(); this.cameraEffects?.dispose(); this.cameraEffects = null;
     for (const stream of [this.micStream, this.camStream, this.screenStream, this.outputStream]) stream?.getTracks().forEach(t => t.stop());
     this.micStream = this.camStream = this.screenStream = this.outputStream = null; this.recorder = null;

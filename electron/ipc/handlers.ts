@@ -7,7 +7,7 @@ import { RecordingStore, validTitle } from '../main/storage';
 import { trusted } from '../windows/manager';
 import { exportMp4 } from '../main/exporter';
 import { clickMonitor } from '../main/cursor';
-import { clearEditorCache, prepareEditorProxy } from '../main/editor-proxy';
+import { clearEditorCache, prepareEditorProxy, indexRecordingSources } from '../main/editor-proxy';
 import type { CameraVideoPacket } from '../../shared/types';
 
 export function registerIPC() {
@@ -194,6 +194,20 @@ export function registerIPC() {
     return storage.remove(id);
   }, true);
   handle('save-edits', (id, cuts) => storage.saveEdits(id, cuts), true);
+  handle('append-source', (id, kind, chunk, position) => storage.appendSource(id, kind, chunk, position), true);
+  handle('finish-sources', (id, meta, duration) => storage.finishSources(id, meta, duration), true);
+  handle('abort-sources', id => storage.abortSources(id), true);
+  handle('save-format', (id, format) => storage.saveFormat(id, format), true);
+  handle('editor-sources', async id => {
+    const r = storage.list().find(item => item.id === id); if (!r?.hasSources) return null;
+    const meta = await storage.sources.read(id);
+    if (meta) {
+      windows.main.webContents.send('editor-progress',{id,percent:1,stage:'Indexando fuentes del vertical'});
+      await indexRecordingSources(storage,id);
+      windows.main.webContents.send('editor-progress',{id,percent:100,stage:'Fuentes del vertical listas'});
+    }
+    return meta ? { ...meta, screenUrl: `lr-media://screen/${id}`, cameraUrl: `lr-media://camera/${id}` } : null;
+  }, true);
   handle('save-screenshot', async (id, png) => {
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     if (!(png instanceof ArrayBuffer) || png.byteLength < 8 || png.byteLength > 32 * 1024 * 1024) throw new Error('Captura inválida.');
@@ -255,12 +269,12 @@ export function registerIPC() {
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     return prepareEditorProxy(storage, recording, (percent, stage) => windows.main.webContents.send('editor-progress', { id, percent, stage }));
   }, true);
-  handle('export-mp4', async (id, title, cuts, duration) => {
+  handle('export-mp4', async (id, title, cuts, duration, format) => {
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     if (exports.has(id)) throw new Error('Ya hay una exportación en curso.');
     const controller = new AbortController(); exports.set(id, controller);
     try {
-      return await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal);
+      return await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal, format);
     } finally { exports.delete(id); }
   }, true);
   handle('cancel-export', id => { const controller = exports.get(id); if (!controller) return false; controller.abort(); return true; });

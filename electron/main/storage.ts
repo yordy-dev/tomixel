@@ -6,6 +6,8 @@ import type { Recording } from '../../shared/types';
 import { normalizeCuts } from './cuts';
 import { atomicJSON } from './settings';
 import { reserveDuration } from './webm';
+import { RecordingSources, type SourceKind } from './recording-sources';
+import { normalizeFormat } from '../../shared/reframe';
 
 const uuid = /^[a-f0-9-]{36}$/;
 export function validTitle(value: unknown): string {
@@ -16,7 +18,8 @@ export class RecordingStore {
   private entries: Recording[] = [];
   private active = new Map<string, fs.FileHandle>();
   private headers = new Map<string, { offset: number; scale: number } | null>();
-  constructor(public root: string) {}
+  readonly sources: RecordingSources;
+  constructor(public root: string) { this.sources = new RecordingSources(root); }
   private get index() { return path.join(this.root, 'recordings.json'); }
   private directory(saved: boolean) { return path.join(this.root, saved ? 'recordings' : '.pending'); }
   async init() {
@@ -38,7 +41,11 @@ export class RecordingStore {
     try {
       const data = JSON.parse(await fs.readFile(this.index, 'utf8'));
       if (!Array.isArray(data)) throw new Error('Índice inválido');
-      this.entries = data.filter((r: Recording) => uuid.test(r.id) && typeof r.filename === 'string' && /^[\w.-]+\.webm$/.test(r.filename) && typeof r.title === 'string' && typeof r.saved === 'boolean').map((r: Recording) => ({ ...r, recovered: !!r.recovered, cuts: normalizeCuts(r.cuts || [], Math.max(.1, r.duration || .1)) }));
+      this.entries = data.filter((r: Recording) => uuid.test(r.id) && typeof r.filename === 'string' && /^[\w.-]+\.webm$/.test(r.filename) && typeof r.title === 'string' && typeof r.saved === 'boolean').map((r: Recording) => {
+        let format: Recording['format'];
+        try { if (r.format) format = normalizeFormat(r.format, Math.max(.1,r.duration) + .5); } catch { /* Preserve the recording when only its optional format is corrupt. */ }
+        return { ...r, format, recovered: !!r.recovered, cuts: normalizeCuts(r.cuts || [], Math.max(.1, r.duration || .1)) };
+      });
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
         await fs.copyFile(this.index, `${this.index}.${Date.now()}.backup`);
@@ -52,7 +59,9 @@ export class RecordingStore {
         if (!/^[\w.-]+\.webm$/.test(filename) || this.entries.some(r => r.filename === filename && r.saved === saved)) continue;
         const stat = await fs.stat(path.join(this.directory(saved), filename));
         if (!stat.size) continue;
-        this.entries.push({ id: randomUUID(), title: 'Grabación recuperada', filename, saved, size: stat.size, duration: 0, createdAt: stat.birthtime.toISOString(), recovered: true, cuts: [] });
+        const id = uuid.test(filename.slice(0,-5)) ? filename.slice(0,-5) : randomUUID();
+        const sources = await this.sources.read(id);
+        this.entries.push({ id, title: 'Grabación recuperada', filename, saved, size: stat.size + (sources ? await this.sources.bytes(id) : 0), duration: sources?.duration || 0, createdAt: stat.birthtime.toISOString(), recovered: true, cuts: [], ...(sources ? { hasSources: true } : {}) });
         recovered++;
       }
     }
@@ -64,6 +73,10 @@ export class RecordingStore {
   private find(id: string) { const r = this.entries.find(r => r.id === id); if (!r || !uuid.test(id)) throw new Error('Grabación no encontrada.'); return r; }
   private file(r: Recording) { return path.join(this.directory(r.saved), r.filename); }
   getPath(id: string) { return this.file(this.find(id)); }
+  getSourcePath(id: string, kind: SourceKind) { const r = this.find(id); if (!r.hasSources) throw new Error('Esta toma no tiene fuentes separadas.'); return this.sources.file(id, kind); }
+  appendSource(id: string, kind: SourceKind, data: unknown, position?: number) { if (!this.active.has(id)) throw new Error('No hay una grabación activa.'); return this.sources.append(id, kind, data, position); }
+  finishSources(id: string, input: unknown, duration: number) { if (!this.active.has(id) || !Number.isFinite(duration) || duration <= 0 || duration > 604800) throw new Error('No hay una grabación activa válida.'); return this.sources.finish(id, input, duration); }
+  async abortSources(id: string) { if (!this.active.has(id)) throw new Error('No hay una grabación activa.'); await this.sources.remove(id); }
   list() { return [...this.entries].sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
   async begin() {
     if (this.active.size) throw new Error('Ya hay una grabación en curso.');
@@ -90,6 +103,7 @@ export class RecordingStore {
   }
   async abort(id: string) {
     const handle = this.active.get(id); if (!handle) return;
+    await this.sources.remove(id);
     const stat = await handle.stat();
     if (stat.size) { await this.finish(id, 0); return; }
     await handle.close(); this.active.delete(id); this.headers.delete(id);
@@ -107,7 +121,9 @@ export class RecordingStore {
     if (!stat.size) { await fs.unlink(path.join(this.directory(false), filename)); throw new Error('No se recibieron datos de video.'); }
     const date = new Date();
     const title = `Grabación ${date.toLocaleDateString('sv-SE')} ${date.toTimeString().slice(0, 5).replace(':', '-')}`;
-    const r: Recording = { id, title, filename, createdAt: date.toISOString(), duration, size: stat.size, saved: false, recovered: false, cuts: [] };
+    const hasSources = !!await this.sources.read(id);
+    if (!hasSources) await this.sources.remove(id);
+    const r: Recording = { id, title, filename, createdAt: date.toISOString(), duration, size: stat.size + (hasSources ? await this.sources.bytes(id) : 0), saved: false, recovered: false, cuts: [], ...(hasSources ? { hasSources: true } : {}) };
     this.entries.push(r); await this.persist(); return r;
   }
   async save(id: string, title: unknown) {
@@ -132,12 +148,22 @@ export class RecordingStore {
     try { await this.persist(); } catch (e) { r.cuts = previous; throw e; }
     return { ...r, cuts: [...r.cuts] };
   }
+  async saveFormat(id: string, input: unknown) {
+    // The indexed media can end a fraction of a second after the wall clock.
+    // Match the same bounded tolerance used by the existing export boundary.
+    const r = this.find(id), previous = r.format, format = normalizeFormat(input, Math.max(.1, r.duration) + .5);
+    if (format.output === 'vertical' && !r.hasSources) throw new Error('Graba una toma nueva con cámara para preparar el formato vertical.');
+    r.format = format;
+    try { await this.persist(); } catch (error) { r.format = previous; throw error; }
+    return { ...r };
+  }
   async remove(id: string) {
     const r = this.find(id); const file = this.file(r); const tomb = `${file}.deleting`;
     await fs.rename(file, tomb);
     this.entries = this.entries.filter(entry => entry.id !== id);
     try { await this.persist(); } catch (e) { this.entries.push(r); await fs.rename(tomb, file); throw e; }
     await fs.unlink(tomb);
+    await this.sources.remove(id);
     return true;
   }
   async trash(id: string, moveToTrash: (file: string) => Promise<void>) {
@@ -153,11 +179,12 @@ export class RecordingStore {
       await fs.rename(tomb, file).catch(() => {});
       throw e;
     }
+    await this.sources.remove(id);
     return true;
   }
   async discardTemporary(id: string) {
     if (this.find(id).saved) throw new Error('Un borrador guardado no se puede descartar como temporal.');
     return this.trash(id, file => fs.unlink(file));
   }
-  async closeHandles() { for (const handle of this.active.values()) await handle.close().catch(() => {}); this.active.clear(); }
+  async closeHandles() { for (const handle of this.active.values()) await handle.close().catch(() => {}); this.active.clear(); await this.sources.close(); }
 }

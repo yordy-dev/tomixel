@@ -142,7 +142,7 @@ else {
         const u = new URL(request.url);
         if (!/^\/[a-f0-9-]{36}$/.test(u.pathname)) return new Response('Not found', { status: 404 });
         const id = u.pathname.slice(1);
-        const media = u.hostname === 'recording' ? storage.getPath(id) : u.hostname === 'editor' ? editorProxyPath(id) : undefined;
+        const media = u.hostname === 'recording' ? storage.getPath(id) : u.hostname === 'editor' ? editorProxyPath(id) : u.hostname === 'screen' || u.hostname === 'camera' ? storage.getSourcePath(id, u.hostname) : undefined;
         if (!media) return new Response('Not found', { status: 404 });
         return mediaResponse(media, request);
       } catch { return new Response('Not found', { status: 404 }); }

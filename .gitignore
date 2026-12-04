@@ -4,6 +4,9 @@ dist-electron/
 release/
 test-results/
 coverage/
+.metrics/
+target/mutation-workers/
+target/mutator-backup/
 .cache/
 .vite/
 *.log

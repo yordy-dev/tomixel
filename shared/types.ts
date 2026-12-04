@@ -1,4 +1,5 @@
 import type { CameraFrame } from './camera-frames';
+import type { EditorFormat, EditorSources, ReframeSources } from './reframe';
 export type Phase = 'idle' | 'preparing' | 'countdown' | 'recording' | 'paused' | 'finishing' | 'finished';
 export type Command = 'record' | 'pause' | 'mic' | 'zoom150' | 'zoom200' | 'camera' | 'camera-remove' | 'camera-small' | 'camera-medium' | 'camera-fullscreen' | 'camera-image' | 'stop' | 'stop-exit' | 'close-review' | 'exit-review' | 'open-help' | 'repeat-tutorial';
 export type CameraAction = 'remove' | 'small' | 'medium' | 'fullscreen' | 'image';
@@ -59,7 +60,7 @@ export const defaults: Settings = {
 export interface CutRange { start: number; end: number }
 export interface CaptureArea { x: number; y: number; width: number; height: number }
 export interface Source { id: string; name: string; thumbnail: string; icon?: string; displayId: string; width?: number; height?: number; crop?: CaptureArea }
-export interface Recording { id: string; title: string; filename: string; createdAt: string; duration: number; size: number; saved: boolean; recovered?: boolean; cuts?: CutRange[] }
+export interface Recording { id: string; title: string; filename: string; createdAt: string; duration: number; size: number; saved: boolean; recovered?: boolean; cuts?: CutRange[]; hasSources?: boolean; format?: EditorFormat }
 export interface Status { phase: Phase; elapsed: number; mic: boolean; camera: boolean }
 export interface CursorState { x: number; y: number; click: number; zoom: number; visible: boolean }
 export interface StorageStats { freeBytes: number; totalBytes: number }
@@ -72,12 +73,15 @@ export interface DesktopAPI {
   validateShortcuts(s: Settings['shortcuts']): Promise<{ valid: boolean; errors: string[] }>;
   sources(): Promise<Source[]>; selectSource(id: string, audio: boolean): Promise<void>;
   begin(): Promise<string>; abort(id: string): Promise<void>; append(id: string, chunk: ArrayBuffer): Promise<void>; finish(id: string, duration: number): Promise<Recording>;
+  appendSource(id: string, kind: 'screen' | 'camera', chunk: ArrayBuffer, position?: number): Promise<void>;
+  finishSources(id: string, sources: ReframeSources, duration: number): Promise<boolean>; abortSources(id: string): Promise<void>;
+  editorSources(id: string): Promise<EditorSources | null>; saveFormat(id: string, format: EditorFormat): Promise<Recording>;
   save(id: string, title: string): Promise<Recording>; discard(id: string): Promise<boolean>;
   leaveRecording(id: string, title: string): Promise<boolean>; reviewActive(active: boolean): Promise<void>; closeReviewed(): Promise<void>;
   discardRestart(id: string): Promise<boolean>;
   saveEdits(id: string, cuts: CutRange[]): Promise<Recording>; saveScreenshot(id: string, png: ArrayBuffer): Promise<string | null>; copyScreenshot(png: ArrayBuffer): Promise<boolean>;
   library(): Promise<Recording[]>; rename(id: string, title: string): Promise<Recording>; remove(id: string): Promise<boolean>; removeMany(ids: string[]): Promise<number>;
-  thumbnail(id: string): Promise<string | null>; editorProxy(id: string): Promise<EditorMedia>; exportMp4(id: string, title: string, cuts: CutRange[], duration: number): Promise<string | null>;
+  thumbnail(id: string): Promise<string | null>; editorProxy(id: string): Promise<EditorMedia>; exportMp4(id: string, title: string, cuts: CutRange[], duration: number, format?: EditorFormat): Promise<string | null>;
   cancelExport(id: string): Promise<boolean>; clearEditorCache(): Promise<number>;
   cursor(displayId: string): Promise<CursorState>; storageStats(): Promise<StorageStats>;
   openFolder(id?: string): Promise<void>; status(s: Status): Promise<void>; layout(page: string): Promise<void>;

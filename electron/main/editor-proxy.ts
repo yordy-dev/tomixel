@@ -9,6 +9,24 @@ import { normalizedAudioFilter } from './audio-level';
 
 const pending = new Map<string, Promise<EditorMedia>>();
 const media = new Map<string, { video: string; waveform: string | null; fps: number }>();
+const indexedSources = new Map<string, Promise<void>>();
+
+/** Remux without re-encoding: WebM cues make the independent tracks seekable. */
+export async function indexRecordingSources(store: RecordingStore, id: string) {
+  const key = path.join(store.root,id), existing = indexedSources.get(key); if (existing) return existing;
+  const task = (async () => {
+    const marker = path.join(store.sources.folder(id),'indexed');
+    try { await fs.access(marker); return; } catch { /* First edit of this take. */ }
+    for (const kind of ['screen','camera'] as const) {
+      const source = store.getSourcePath(id,kind), partial = source.replace(/\.(webm|mp4)$/,'.indexed.$1');
+      try { await run(['-hide_banner','-loglevel','error','-y','-i',source,'-map','0:v:0','-c','copy',partial],0); await fs.rename(partial,source); }
+      finally { await fs.rm(partial,{force:true}).catch(()=>{}); }
+    }
+    await fs.writeFile(marker,'1');
+  })();
+  indexedSources.set(key,task);
+  try { await task; } catch(error) { indexedSources.delete(key); throw error; }
+}
 
 function ffmpegPath() {
   if (!ffmpegStatic) throw new Error('El conversor de la vista previa no está disponible.');
