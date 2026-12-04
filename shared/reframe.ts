@@ -2,7 +2,7 @@ export type FrameMode = 'fixed' | 'follow' | 'fit';
 export interface Point { x: number; y: number }
 export interface CursorSample extends Point { time: number }
 export interface FrameRange { id: string; start: number; end: number; mode: FrameMode; center: Point }
-export interface EditorFormat { output: 'original' | 'vertical'; cameraShare: 30 | 35; base: FrameMode; ranges: FrameRange[] }
+export interface EditorFormat { output: 'original' | 'vertical'; cameraShare: 30 | 50; base: FrameMode; ranges: FrameRange[] }
 export interface ReframeSources {
   version: 1; duration: number; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
@@ -16,7 +16,8 @@ const mode = (v: unknown): v is FrameMode => v === 'fixed' || v === 'follow' || 
 const bounded = (v: unknown, low: number, high: number): v is number => finite(v) && v >= low && v <= high;
 function validPoint(p: Point) { return p && bounded(p.x,0,1) && bounded(p.y,0,1); }
 function validTimes(start: unknown, end: unknown, duration: number): boolean { return bounded(start,0,duration-.001) && bounded(end,0,duration+.001) && Math.min(end,duration)-start>=.001; }
-function validFormatHeader(v: EditorFormat) { return v && ['original','vertical'].includes(v.output) && [30,35].includes(v.cameraShare) && mode(v.base) && Array.isArray(v.ranges) && v.ranges.length<=100; }
+// Accept 35 only to migrate existing drafts to the replacement 50/50 layout.
+function validFormatHeader(v: EditorFormat) { return v && ['original','vertical'].includes(v.output) && [30,35,50].includes(v.cameraShare) && mode(v.base) && Array.isArray(v.ranges) && v.ranges.length<=100; }
 function parseFrameRange(r: FrameRange, duration: number): FrameRange {
   if (!r || typeof r.id !== 'string' || !/^[\w-]{1,80}$/.test(r.id) || !validTimes(r.start,r.end,duration) || !mode(r.mode) || !validPoint(r.center)) throw new Error('El tramo de encuadre no es válido.');
   return { id:r.id,start:r.start,end:Math.min(duration,r.end),mode:r.mode,center:{x:r.center.x,y:r.center.y} };
@@ -30,7 +31,7 @@ export function normalizeFormat(input: unknown, duration: number): EditorFormat 
   const value = input as EditorFormat;
   if (!validFormatHeader(value)) throw new Error('El formato de edición no es válido.');
   const ranges=value.ranges.map(r=>parseFrameRange(r,duration)).sort((a,b)=>a.start-b.start);validateOrdering(ranges);
-  return { output: value.output, cameraShare: value.cameraShare, base: value.base, ranges };
+  return { output: value.output, cameraShare: value.cameraShare === 30 ? 30 : 50, base: value.base, ranges };
 }
 export function assignFrameRange(edit: EditorFormat, next: FrameRange, removeId?: string): EditorFormat {
   const ranges: FrameRange[] = [];
@@ -70,7 +71,7 @@ export function framingAt(edit: EditorFormat, points: CursorSample[], time: numb
   const amount = fraction * fraction * (3 - 2 * fraction), from = point(previous), oldFit = previous.mode === 'fit' ? 1 : 0;
   return { x: from.x + (target.x - from.x) * amount, y: from.y + (target.y - from.y) * amount, fit: oldFit + (target.fit - oldFit) * amount };
 }
-export function verticalSize(width: number, share: 30 | 35) {
+export function verticalSize(width: number, share: EditorFormat['cameraShare']) {
   const w = Math.max(18, Math.round(width / 18) * 18), height = w / 9 * 16, cameraHeight = Math.round(height * share / 100 / 2) * 2;
   return { width: w, height, cameraHeight, screenHeight: height - cameraHeight };
 }

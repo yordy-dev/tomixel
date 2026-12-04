@@ -7,7 +7,7 @@ Autor: yordy-dev. Inicio: 4 de diciembre de 2026.
 - Base exacta anterior: commit `be8f5e6`, rama `codex/respaldo-antes-vertical-20261204`.
 - Copia independiente verificada: `C:\Users\yodrf\Documents\trabajo-code\Tomixel-backups\antes-vertical-20261204-120926\codigo-y-recursos.zip` (275 archivos; SHA256 en `manifest.json`). No incluye dependencias reinstalables, compilaciones ni las grabaciones personales.
 - Trabajo nuevo: `codex/vertical-encuadres-tramos`. No publicar ni mezclar en main durante esta prueba.
-- Vertical 9:16 con cámara arriba, reparto 30/70 o 35/65, encuadre base y tramos Fijo/Seguir/Mostrar todo. Horizontal usa la composición existente.
+- Vertical 9:16 con cámara arriba, reparto 30/70 o 50/50, encuadre base y tramos Fijo/Seguir/Mostrar todo. Horizontal usa la composición existente.
 - La fila Video mantiene los cortes. La fila Encuadre solo aparece en vertical y permite selección, extremos, eliminación y deshacer. Guardar conserva los ajustes. Exportar respeta encuadres, audio y cortes.
 
 ## Arquitectura y límites
@@ -38,7 +38,7 @@ La propuesta está aprobada para implementar. No se solicita otro permiso ni se 
 ## Cómo probar
 
 1. Grabar una toma nueva con pantalla y cámara activadas. Detener normalmente.
-2. En el editor, abrir **Formato → Vertical · 9:16**. Elegir 30/70 o 35/65 y el encuadre base.
+2. En el editor, abrir **Formato → Vertical · 9:16**. Elegir 30/70 o 50/50 y el encuadre base.
 3. En **Encuadre**, arrastrar un intervalo y elegir **Fijo**, **Seguir** o **Mostrar todo**. Fijo toma la posición del cursor al comienzo del tramo. Las transiciones duran aproximadamente 0,35 segundos.
 4. Seleccionar un tramo existente para modificarlo, ajustar sus extremos o abrir **Precisar tiempos**. **Quitar** devuelve ese tramo al encuadre base; **Deshacer encuadre** revierte la última modificación del encuadre.
 5. Los cortes siguen en **Video**, sobre el mismo tiempo original. Guardar borrador conserva ambos tipos de edición. Descargar MP4 aplica los cortes y el formato elegido.
@@ -64,3 +64,7 @@ La fuente adicional requiere más disco y recursos que una grabación mezclada. 
 Cerrar la app y usar la rama `codex/respaldo-antes-vertical-20261204` devuelve el código anterior exacto; después reinstalar dependencias con `npm ci` y compilar con `npm run build`. La rama experimental conserva esta implementación. Como segunda opción, extraer el ZIP verificado en otra carpeta. Ninguna de esas operaciones debe borrar tus grabaciones personales.
 
 El trabajo queda local en la rama experimental. No se publicó instalador, no se subió a GitHub y no se mezcló en `main`.
+
+## Ajuste de proporciones — 4 de diciembre de 2026
+
+Se reemplazó 35/65 por 50/50. Se mantiene 30/70. Los borradores anteriores que tenían 35/65 pasan a 50/50 conservando sus tramos y encuadres. El cambio utiliza la geometría compartida de vista previa y exportación. Validación: compilación, 22 pruebas y flujo real del editor con 50/50 y exportación MP4. Evidencia actualizada: `test-results/vertical-editor-1796420168955/results.json`.

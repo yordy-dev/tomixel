@@ -20,6 +20,8 @@ test('Resizing an existing interval removes its previous extent and preserves un
 test('The persistence boundary rejects malformed, overlapping, excessive or out-of-bounds edits', () => {
   for(const value of [{output:'bad'}, {...defaultFormat(),cameraShare:31}, {...defaultFormat(),ranges:[range('x',-1,2,'fixed')]}, {...defaultFormat(),ranges:[range('a',1,4,'fixed'),range('b',2,5,'fit')]}, {...defaultFormat(),ranges:[{...range('x',1,2,'fixed'),center:{x:Infinity,y:0}}]}]) assert.throws(()=>normalizeFormat(value,10));
   assert.deepEqual(normalizeFormat(undefined,10),defaultFormat());
+  const previous={...defaultFormat(),cameraShare:35,ranges:[range('kept',1,3,'follow')]};
+  assert.deepEqual(normalizeFormat(previous,10),{...previous,cameraShare:50});
   assert.equal(normalizeFormat({...defaultFormat(),output:'original',ranges:[range('x',1,2,'follow')]},10).ranges.length,1);
 });
 test('Follow reaches both source edges; fixed holds its center; fit returns outside an interval', () => {

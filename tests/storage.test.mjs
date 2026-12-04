@@ -114,7 +114,7 @@ test('Vertical sources and framing edits survive saving and are removed with the
     for (const kind of ['screen','camera']) await store.appendSource(id,kind,Uint8Array.from([4,5,6]).buffer);
     const meta={version:1,duration:2,screen:{width:640,height:360},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5}]};
     await store.finishSources(id,meta,2); const take=await store.finish(id,2); assert.equal(take.hasSources,true); assert.equal(take.size,9);
-    const format={output:'vertical',cameraShare:35,base:'fit',ranges:[{id:'one',start:.5,end:1,mode:'follow',center:{x:.5,y:.5}}]};
+    const format={output:'vertical',cameraShare:50,base:'fit',ranges:[{id:'one',start:.5,end:1,mode:'follow',center:{x:.5,y:.5}}]};
     await store.saveFormat(id,format); await store.save(id,'Vertical draft');
     const reopened=new RecordingStore(root); await reopened.init(); assert.deepEqual(reopened.list()[0].format,format); assert.equal((await reopened.sources.read(id)).cursor.length,2);
     const sourceFolder=reopened.sources.folder(id); await reopened.remove(id); await assert.rejects(fs.stat(sourceFolder));

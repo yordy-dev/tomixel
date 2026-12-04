@@ -37,13 +37,13 @@ try{
  await page.waitForFunction(async()=>Math.abs(((await window.desktop.library())[0].format?.ranges[0]?.end||0)-2.5)<.06);
  await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('original');assert.equal(await lane.count(),0);assert.equal(await page.locator('.vertical-preview-canvas').count(),0);
  await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.locator('.framing-lane').waitFor();assert.equal((await page.evaluate(()=>window.desktop.library()))[0].format.ranges.length,1);
- await page.getByRole('button',{name:'35 / 65',exact:true}).click();await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();
+ await page.getByRole('button',{name:'50 / 50',exact:true}).click();await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.height===1280);
  const destination=path.join(output,'vertical.mp4');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);
  await page.getByRole('button',{name:'Descargar MP4',exact:true}).click();await page.getByText(/MP4 exportado:/).waitFor({timeout:120000});
  const probe=spawnSync(ffmpeg,['-hide_banner','-i',destination],{encoding:'utf8',windowsHide:true}).stderr;assert.match(probe,/1080x1920/);assert.match(probe,/Audio: aac/);
- const library=await page.evaluate(()=>window.desktop.library());assert.equal(library[0].format.cameraShare,35);assert.equal(library[0].format.output,'vertical');
+ const library=await page.evaluate(()=>window.desktop.library());assert.equal(library[0].format.cameraShare,50);assert.equal(library[0].format.output,'vertical');
  await page.getByRole('button',{name:'Volver',exact:true}).click();await page.getByRole('button',{name:'Reproducir Vertical de prueba',exact:true}).click();await page.locator('.vertical-preview-canvas').waitFor();
  assert.equal(await page.locator('.framing-segment.custom').count(),1);assert.deepEqual(errors,[]);
- await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,tests:['real sources','canvas preview','drag and reverse drag','undo','keyboard resize','horizontal toggle','persistent intervals','35/65','real MP4 1080x1920 with audio','reopen']},null,2));console.log('PASS vertical editor flow:',output);
+ await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,tests:['real sources','canvas preview','drag and reverse drag','undo','keyboard resize','horizontal toggle','persistent intervals','50/50','real MP4 1080x1920 with audio','reopen']},null,2));console.log('PASS vertical editor flow:',output);
 }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}
