@@ -3,6 +3,7 @@ import type { EditorFormat, EditorSources, ReframeSources } from './reframe';
 export type Phase = 'idle' | 'preparing' | 'countdown' | 'recording' | 'paused' | 'finishing' | 'finished';
 export type Command = 'record' | 'pause' | 'mic' | 'zoom150' | 'zoom200' | 'camera' | 'camera-remove' | 'camera-small' | 'camera-medium' | 'camera-fullscreen' | 'camera-image' | 'stop' | 'stop-exit' | 'close-review' | 'exit-review' | 'open-help' | 'repeat-tutorial';
 export type CameraAction = 'remove' | 'small' | 'medium' | 'fullscreen' | 'image';
+export type LeaveRecordingChoice = 'save' | 'discard';
 export const TELEPROMPTER_SPEEDS = [50, 80, 110, 160, 220] as const;
 export const TELEPROMPTER_SPEED_LABELS = ['Muy lento', 'Lento', 'Normal', 'Rápido', 'Muy rápido'] as const;
 export const TELEPROMPTER_WELCOME = '¡Bienvenido! Este es tu espacio para preparar lo que vas a decir. Reemplaza este mensaje por tu propio guion cuando quieras.';
@@ -77,7 +78,7 @@ export interface DesktopAPI {
   finishSources(id: string, sources: ReframeSources, duration: number): Promise<boolean>; abortSources(id: string): Promise<void>;
   editorSources(id: string): Promise<EditorSources | null>; saveFormat(id: string, format: EditorFormat): Promise<Recording>;
   save(id: string, title: string): Promise<Recording>; discard(id: string): Promise<boolean>;
-  leaveRecording(id: string, title: string): Promise<boolean>; reviewActive(active: boolean): Promise<void>; closeReviewed(): Promise<void>;
+  leaveRecording(id: string, title: string, choice: LeaveRecordingChoice): Promise<boolean>; reviewActive(active: boolean): Promise<void>; closeReviewed(): Promise<void>;
   discardRestart(id: string): Promise<boolean>;
   saveEdits(id: string, cuts: CutRange[]): Promise<Recording>; saveScreenshot(id: string, png: ArrayBuffer): Promise<string | null>; copyScreenshot(png: ArrayBuffer): Promise<boolean>;
   library(): Promise<Recording[]>; rename(id: string, title: string): Promise<Recording>; remove(id: string): Promise<boolean>; removeMany(ids: string[]): Promise<number>;

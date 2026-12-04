@@ -231,19 +231,12 @@ export function registerIPC() {
   handle('library', () => storage.list());
   handle('review-active', active => { if (typeof active !== 'boolean') throw new Error('Estado inválido.'); setReviewActive(active); });
   handle('close-reviewed', closeReviewed);
-  handle('leave-recording', async (id, title) => {
+  handle('leave-recording', async (id, title, choice) => {
+    if (choice !== 'save' && choice !== 'discard') throw new Error('Elige si quieres guardar o eliminar antes de salir.');
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     if (exports.has(id)) throw new Error('Espera a que termine la descarga.');
     if (recording.saved && title === recording.title) return true;
-    const answer = await dialog.showMessageBox(windows.main, {
-      type: 'warning',
-      message: recording.saved ? '¿Guardar los cambios del nombre?' : '¿Salir sin guardar?',
-      detail: recording.saved ? 'El borrador y sus cortes seguirán guardados. Puedes guardar el nuevo nombre o conservar el anterior.' : 'Esta grabación no está guardada. Si sales, se eliminará junto con sus archivos temporales. Los MP4 que ya descargaste se conservarán.',
-      buttons: recording.saved ? ['Guardar cambios', 'Salir sin cambiar el nombre', 'Seguir editando'] : ['Guardar borrador', 'Salir y eliminar', 'Seguir editando'],
-      defaultId: 2, cancelId: 2, noLink: true
-    });
-    if (answer.response === 0) { await storage.save(id, validTitle(title)); return true; }
-    if (answer.response !== 1) return false;
+    if (choice === 'save') { await storage.save(id, validTitle(title)); return true; }
     if (!recording.saved) { await storage.discardTemporary(id); await clearEditorCache(id); }
     return true;
   }, true);

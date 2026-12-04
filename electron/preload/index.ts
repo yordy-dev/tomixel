@@ -12,7 +12,7 @@ const api: DesktopAPI = {
   appendSource: (id, kind, chunk, position) => ipcRenderer.invoke('append-source', id, kind, chunk, position), finishSources: (id, meta, duration) => ipcRenderer.invoke('finish-sources', id, meta, duration), abortSources: id => ipcRenderer.invoke('abort-sources', id),
   editorSources: id => ipcRenderer.invoke('editor-sources', id), saveFormat: (id, format) => ipcRenderer.invoke('save-format', id, format),
   save: (id, title) => ipcRenderer.invoke('save', id, title), discard: id => ipcRenderer.invoke('discard', id), discardRestart: id => ipcRenderer.invoke('discard-restart', id),
-  leaveRecording: (id, title) => ipcRenderer.invoke('leave-recording', id, title), reviewActive: active => ipcRenderer.invoke('review-active', active), closeReviewed: () => ipcRenderer.invoke('close-reviewed'),
+  leaveRecording: (id, title, choice) => ipcRenderer.invoke('leave-recording', id, title, choice), reviewActive: active => ipcRenderer.invoke('review-active', active), closeReviewed: () => ipcRenderer.invoke('close-reviewed'),
   saveEdits: (id, cuts) => ipcRenderer.invoke('save-edits', id, cuts), saveScreenshot: (id, png) => ipcRenderer.invoke('save-screenshot', id, png), copyScreenshot: png => ipcRenderer.invoke('copy-screenshot', png),
   library: () => ipcRenderer.invoke('library'), rename: (id, title) => ipcRenderer.invoke('rename', id, title), remove: id => ipcRenderer.invoke('remove', id), removeMany: ids => ipcRenderer.invoke('remove-many', ids),
   thumbnail: id => ipcRenderer.invoke('thumbnail', id), editorProxy: id => ipcRenderer.invoke('editor-proxy', id), exportMp4: (id, title, cuts, duration, format) => ipcRenderer.invoke('export-mp4', id, title, cuts, duration, format),

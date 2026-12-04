@@ -7,6 +7,7 @@ import ffmpeg from 'ffmpeg-static';
 
 const output = path.resolve(`test-results/drafts-${Date.now()}`), profile = path.join(output, 'profile');
 await fs.mkdir(profile, { recursive: true });
+await fs.writeFile(path.join(profile, 'settings.json'), JSON.stringify({schemaVersion:12,settings:{onboardingVersion:5,cameraEnabled:false,micEnabled:false}}));
 const fixture = path.join(output, 'fixture.webm');
 const generated = spawnSync(ffmpeg, ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=30:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-c:v', 'libvpx', '-deadline', 'realtime', '-c:a', 'libopus', fixture], { encoding: 'utf8', windowsHide: true });
 assert.equal(generated.status, 0, generated.stderr);
@@ -18,10 +19,15 @@ try {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).waitFor();
   await app.evaluate(({ dialog }) => {
-    globalThis.__decision = 2; globalThis.__dialogs = [];
-    dialog.showMessageBox = async (...args) => { globalThis.__dialogs.push(args.at(-1)); return { response: globalThis.__decision, checkboxChecked: false }; };
+    globalThis.__dialogs = [];
+    dialog.showMessageBox = async (...args) => { globalThis.__dialogs.push(args.at(-1)); return { response: 2, checkboxChecked: false }; };
   });
-  const decision = value => app.evaluate((_, value) => { globalThis.__decision = value; }, value);
+  const modal = page.getByRole('dialog');
+  const decision = async (value, trigger = () => page.getByRole('button', {name:'Volver',exact:true}).click()) => {
+    await trigger(); await modal.waitFor();
+    await modal.getByRole('button', {name: value === 0 ? 'Guardar y salir' : value === 1 ? /Eliminar y salir|Salir sin cambios/ : 'Seguir editando',exact:true}).click();
+    if(value === 2) await modal.waitFor({state:'hidden'});
+  };
   const library = () => page.evaluate(() => window.desktop.library());
   const take = async (title, saved = false) => page.evaluate(async ({ data, title, saved }) => {
     const id = await window.desktop.begin(); await window.desktop.append(id, Uint8Array.from(data).buffer);
@@ -42,13 +48,24 @@ try {
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).click();
   await open(first);
   await page.getByRole('button', { name: 'Volver', exact: true }).click();
-  await page.waitForTimeout(400);
+  await modal.waitFor({timeout:5000});
+  assert.equal(await modal.getByRole('heading').innerText(), '¿Guardar antes de salir?');
+  assert.equal(await modal.locator('.leave-recording-actions button').count(), 2);
+  assert.equal(await modal.locator('p').innerText(), 'Si sales sin guardar, se eliminará.');
+  const initialFocus=await page.evaluate(()=>document.activeElement?.getAttribute('aria-label'));
+  assert.equal(initialFocus,'Seguir editando');
+  await page.keyboard.press('Shift+Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'Guardar y salir','Focus stays inside the dialog');
+  await modal.getByRole('button',{name:'Seguir editando',exact:true}).click();
+  await modal.waitFor({state:'hidden'});
   assert.equal(await page.getByRole('heading', { name: 'Así quedó tu grabación' }).count(), 1, 'Cancelar debe mantener la toma abierta.');
   assert.ok((await fs.stat(original(first))).size > 0);
-  const prompt = await app.evaluate(() => globalThis.__dialogs.at(-1));
-  assert.equal(prompt.message, '¿Salir sin guardar?');
-  assert.deepEqual(prompt.buttons, ['Guardar borrador', 'Salir y eliminar', 'Seguir editando']);
-  await decision(1); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  assert.equal(await app.evaluate(()=>globalThis.__dialogs.length),0,'The exit warning must not use a Windows dialog');
+  await page.getByRole('button',{name:'Volver',exact:true}).click();await modal.waitFor();
+  await page.keyboard.press('Escape');await modal.waitFor({state:'hidden'});
+  assert.ok((await fs.stat(original(first))).size>0,'Escape preserves the take');
+  await assert.rejects(page.evaluate(id=>window.desktop.leaveRecording(id,'Cancelar salida','invalid'),first.id));
+  await decision(1);
   await page.getByRole('heading', { name: 'Tus grabaciones' }).waitFor();
   assert.equal((await library()).some(r => r.id === first.id), false);
   await assert.rejects(fs.stat(original(first)));
@@ -58,7 +75,7 @@ try {
   console.log('PASS Cancelar y eliminar con limpieza de temporales, preservando otros borradores.');
 
   const second = await take('Guardar al salir'); await refreshLibrary(); await open(second);
-  await decision(0); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await decision(0);
   await page.getByRole('heading', { name: 'Tus grabaciones' }).waitFor();
   assert.equal((await library()).find(r => r.id === second.id).saved, true);
   await open(second);
@@ -73,9 +90,9 @@ try {
   await page.getByText(/MP4 exportado:/).waitFor();
   assert.equal((await library()).find(r => r.id === second.id).saved, true, 'Descargar debe conservar un borrador guardado voluntariamente.');
   await page.getByRole('textbox', { name: 'Nombre de grabación' }).fill('Cambio de nombre');
-  await decision(2); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await decision(2);
   await page.waitForTimeout(250); assert.equal(await page.locator('.final-video').count(), 1);
-  await decision(1); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await decision(1);
   await page.getByRole('heading', { name: 'Tus grabaciones' }).waitFor();
   assert.equal((await library()).find(r => r.id === second.id).title, second.title, 'Salir sin cambiar el nombre conserva el borrador.');
 
@@ -91,46 +108,65 @@ try {
   await page.getByText(/MP4 exportado:/).waitFor();
   assert.ok((await fs.stat(target)).size > 0);
   assert.equal((await library()).find(r => r.id === third.id).saved, false, 'Descargar no debe crear un borrador.');
-  await decision(1); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await decision(1);
   await page.getByRole('heading', { name: 'Tus grabaciones' }).waitFor();
   await assert.rejects(fs.stat(original(third))); assert.ok((await fs.stat(target)).size > 0, 'Salir y eliminar debe conservar el MP4 descargado.');
   console.log('PASS Guardar al salir, salida de borrador sin aviso y MP4 independiente.');
 
   const fourth = await take('Fallo al guardar'); await refreshLibrary(); await open(fourth);
   await page.getByRole('textbox', { name: 'Nombre de grabación' }).fill('');
-  await decision(0); await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await decision(0);
   await page.getByRole('alert').filter({ hasText: /nombre de 1 a 160/ }).waitFor();
   assert.ok((await fs.stat(original(fourth))).size > 0);
   assert.equal(await page.getByRole('heading', { name: 'Así quedó tu grabación' }).count(), 1);
   await page.getByRole('button', { name: 'Cerrar aviso', exact: true }).click();
   await page.getByRole('textbox', { name: 'Nombre de grabación' }).fill('Fallo al guardar');
-  await decision(2);
   await page.getByRole('button', { name: 'Más opciones de grabación' }).click();
-  await page.getByRole('button', { name: 'Grabar otra vez', exact: true }).click();
+  await decision(2,()=>page.getByRole('button',{name:'Grabar otra vez',exact:true}).click());
   await page.waitForTimeout(300); assert.equal(await page.locator('.final-video').count(), 1);
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await decision(2,()=>page.getByRole('button',{name:'Cerrar',exact:true}).click());
   await page.waitForTimeout(300); assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel').isVisible()), true);
   const beforeMinimize = await app.evaluate(() => globalThis.__dialogs.length);
   await page.getByRole('button', { name: 'Minimizar', exact: true }).click();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel').restore());
   assert.equal(await app.evaluate(() => globalThis.__dialogs.length), beforeMinimize);
-  await decision(1); await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await decision(1,()=>page.getByRole('button',{name:'Cerrar',exact:true}).click());
   await page.waitForFunction(() => !document.querySelector('.final-video'));
   assert.equal((await library()).some(r => r.id === fourth.id), false);
   await assert.rejects(fs.stat(original(fourth)));
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel').show());
   const fifth = await take('Reiniciar sin guardar'); await refreshLibrary(); await open(fifth);
   await page.getByRole('button', { name: 'Más opciones de grabación' }).click();
-  await page.getByRole('button', { name: 'Grabar otra vez', exact: true }).click();
+  await decision(1,()=>page.getByRole('button',{name:'Grabar otra vez',exact:true}).click());
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).waitFor();
   await assert.rejects(fs.stat(original(fifth)));
   const sixth = await take('Salir de Tomixel');
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).click(); await open(sixth);
   const exitCommand = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel').webContents.send('command', 'exit-review'));
-  await decision(2); await exitCommand(); await page.waitForTimeout(300);
+  await decision(2,exitCommand); await page.waitForTimeout(300);
   assert.ok((await fs.stat(original(sixth))).size > 0); assert.equal(await page.locator('.final-video').count(), 1);
-  const closed = app.waitForEvent('close'); await decision(1); await exitCommand(); await closed;
+  await exitCommand();await modal.waitFor();
+  const layouts=[];
+  for(const width of [360,1000]) {
+    await page.setViewportSize({width,height:600});
+    await page.waitForFunction(width=>innerWidth===width&&innerHeight===600,width);
+    for(const theme of ['light','dark']) {
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+      const layout=await modal.evaluate(dialog=>{
+        const box=dialog.getBoundingClientRect(),heading=dialog.querySelector('h2').getBoundingClientRect(),description=dialog.querySelector('p').getBoundingClientRect(),buttons=[...dialog.querySelectorAll('.leave-recording-actions button')].map(b=>b.getBoundingClientRect().toJSON());
+        return {box:box.toJSON(),heading:heading.toJSON(),description:description.toJSON(),buttons,viewport:[innerWidth,innerHeight],surface:getComputedStyle(dialog).backgroundColor};
+      });
+      assert.ok(layout.box.left>=19&&layout.box.right<=layout.viewport[0]-19&&layout.box.bottom<=layout.viewport[1]-19,'Dialog stays inside the window');
+      assert.ok(layout.heading.bottom<=layout.description.top,'The message never overlaps its heading');
+      for(const button of layout.buttons)assert.ok(button.top>=layout.description.bottom&&button.right<=layout.box.right-20&&button.left>=layout.box.left+20,'Buttons stay inside the dialog');
+      const [a,b]=layout.buttons;assert.ok(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top,'The two actions never overlap');
+      assert.equal(layout.surface,theme==='light'?'rgb(255, 255, 255)':'rgb(34, 37, 43)');
+      layouts.push({width,theme,...layout});
+    }
+  }
+  const closed = app.waitForEvent('close'); await modal.getByRole('button',{name:'Eliminar y salir',exact:true}).click(); await closed;
   await assert.rejects(fs.stat(original(sixth)));
   assert.deepEqual(errors, []);
+  await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,layouts,tests:['cancel with X and Escape','keyboard focus contained','no native exit dialog','save and delete','invalid decision rejected','downloaded MP4 preserved','rename preserves draft','save error preserves take','restart and close guarded','minimize unchanged','quit guarded']},null,2));
   console.log('PASS Fallo al guardar conserva toma; reiniciar/cerrar piden decisión; minimizar conserva revisión.');
 } finally { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await app.close().catch(() => {}); }
