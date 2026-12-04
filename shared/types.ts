@@ -1,5 +1,6 @@
+import type { CameraFrame } from './camera-frames';
 export type Phase = 'idle' | 'preparing' | 'countdown' | 'recording' | 'paused' | 'finishing' | 'finished';
-export type Command = 'record' | 'pause' | 'mic' | 'zoom150' | 'zoom200' | 'camera' | 'camera-remove' | 'camera-small' | 'camera-medium' | 'camera-fullscreen' | 'camera-image' | 'stop' | 'stop-exit' | 'open-help' | 'repeat-tutorial';
+export type Command = 'record' | 'pause' | 'mic' | 'zoom150' | 'zoom200' | 'camera' | 'camera-remove' | 'camera-small' | 'camera-medium' | 'camera-fullscreen' | 'camera-image' | 'stop' | 'stop-exit' | 'close-review' | 'exit-review' | 'open-help' | 'repeat-tutorial';
 export type CameraAction = 'remove' | 'small' | 'medium' | 'fullscreen' | 'image';
 export const TELEPROMPTER_SPEEDS = [50, 80, 110, 160, 220] as const;
 export const TELEPROMPTER_SPEED_LABELS = ['Muy lento', 'Lento', 'Normal', 'Rápido', 'Muy rápido'] as const;
@@ -21,6 +22,7 @@ export interface Settings {
   mirrorPreview: boolean; size: 'small' | 'medium' | 'large'; cursorEffects: boolean;
   cameraAutoLight: boolean; cameraBrightness: number; cameraContrast: number; cameraTemperature: number; cameraSaturation: number;
   cameraBackground: 'none' | 'blur-soft' | 'blur-strong' | 'image'; cameraBackgroundImage: string;
+  cameraFrame: CameraFrame;
   cameraView: 'bubble' | 'fullscreen' | 'image'; cameraImage: string; fullscreenScale: number;
   position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
   countdown: number; alwaysOnTop: boolean; showControls: boolean; autoSave: boolean; openAfterSave: boolean;
@@ -46,7 +48,7 @@ export const defaults: Settings = {
   noiseSuppression: false, neuralNoiseSuppression: true, echoCancellation: true, autoGainControl: false, micGain: .8, systemGain: .55,
   screenFps: 30, cameraFps: 30, cameraResolution: 1080, quality: 'high', mirrorPreview: true,
   cameraAutoLight: false, cameraBrightness: 0, cameraContrast: 0, cameraTemperature: 0, cameraSaturation: 0,
-  cameraBackground: 'none', cameraBackgroundImage: '',
+  cameraBackground: 'none', cameraBackgroundImage: '', cameraFrame: 'normal',
   size: 'small', cursorEffects: true, position: 'bottom-left', countdown: 3, alwaysOnTop: true,
   cameraView: 'bubble', cameraImage: '', fullscreenScale: 100,
   captureResolution: '1080p', onboardingVersion: 0, voiceProfile: 'natural',
@@ -71,6 +73,7 @@ export interface DesktopAPI {
   sources(): Promise<Source[]>; selectSource(id: string, audio: boolean): Promise<void>;
   begin(): Promise<string>; abort(id: string): Promise<void>; append(id: string, chunk: ArrayBuffer): Promise<void>; finish(id: string, duration: number): Promise<Recording>;
   save(id: string, title: string): Promise<Recording>; discard(id: string): Promise<boolean>;
+  leaveRecording(id: string, title: string): Promise<boolean>; reviewActive(active: boolean): Promise<void>; closeReviewed(): Promise<void>;
   discardRestart(id: string): Promise<boolean>;
   saveEdits(id: string, cuts: CutRange[]): Promise<Recording>; saveScreenshot(id: string, png: ArrayBuffer): Promise<string | null>; copyScreenshot(png: ArrayBuffer): Promise<boolean>;
   library(): Promise<Recording[]>; rename(id: string, title: string): Promise<Recording>; remove(id: string): Promise<boolean>; removeMany(ids: string[]): Promise<number>;
@@ -93,5 +96,6 @@ export interface DesktopAPI {
   onEditorProgress(fn: (value: { id: string; percent: number; stage: string }) => void): () => void;
   onNavigate(fn: (page: string) => void): () => void;
   showTeleprompter(): Promise<void>; hideTeleprompter(): Promise<void>;
+  dragTeleprompter(action: 'start' | 'move' | 'end'): Promise<void>;
   exitReady(): Promise<void>;
 }

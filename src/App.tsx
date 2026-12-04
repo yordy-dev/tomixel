@@ -22,6 +22,8 @@ export default function App() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const startingAfterPick = useRef(false), exiting = useRef(false), restarting = useRef(false), resumeAfterSettings = useRef(false), stopShortcutDeadline = useRef(0);
+  const leaveGuard = useRef<(() => Promise<boolean>) | null>(null), leavingReview = useRef(false);
+  const registerLeaveGuard = useCallback((guard: (() => Promise<boolean>) | null) => { leaveGuard.current = guard; }, []);
   const report = useCallback((e: unknown) => setError(mediaError(e)), []);
   const active = !['idle', 'finished'].includes(state.phase);
   useEffect(() => { const stopBrowserZoom = (event: WheelEvent) => { if (event.ctrlKey) event.preventDefault(); }; window.addEventListener('wheel', stopBrowserZoom, { passive: false }); return () => window.removeEventListener('wheel', stopBrowserZoom); }, []);
@@ -35,27 +37,41 @@ export default function App() {
     engine.onFinished = r => { if (!restarting.current) void transitionWindow('preview', () => { setRecording(r); setPage('preview'); }); };
     return () => { navigator.mediaDevices.removeEventListener('devicechange', refresh); engine.dispose(); };
   }, [engine, report]);
-  useEffect(() => window.desktop.onNavigate(destination => { if (destination === 'repeat-tutorial') { navigate('home'); setShowTutorial(true); } else navigate(destination); }), [config]);
+  useEffect(() => window.desktop.onNavigate(destination => { if (destination === 'repeat-tutorial') void leaveReview(async () => { await navigateNow('home'); setShowTutorial(true); }); else navigate(destination); }), [config, active, state.phase, state.zoom]);
   const cameraEffectsEnabled = !!config && (config.settings.cameraAutoLight || config.settings.cameraBrightness !== 0 || config.settings.cameraContrast !== 0 || config.settings.cameraTemperature !== 0 || config.settings.cameraSaturation !== 0 || config.settings.cameraBackground !== 'none');
   const settingsKey = config ? JSON.stringify([config.settings.micId, config.settings.cameraId, config.settings.micEnabled, config.settings.cameraEnabled, config.settings.noiseSuppression, config.settings.neuralNoiseSuppression, config.settings.echoCancellation, config.settings.autoGainControl, config.settings.voiceProfile, config.settings.micGain, config.settings.cameraResolution, config.settings.cameraFps, cameraEffectsEnabled]) : '';
+  const needsDevices = ['home', 'settings', 'sources'].includes(page);
   useEffect(() => {
     if (!config || active || state.phase === 'finished') return;
-    if (['home', 'settings', 'sources'].includes(page)) void engine.prepare(config.settings); else engine.suspend();
-  }, [settingsKey, page, state.phase === 'idle']);
+    if (needsDevices) void engine.prepare(config.settings); else engine.suspend();
+  }, [settingsKey, needsDevices, state.phase === 'idle']);
   useEffect(() => {
     if (active) return;
-    void window.desktop.bubble(page === 'home' && state.phase === 'idle' && !!state.cameraStream).catch(report);
-  }, [active, page, state.phase, state.cameraStream, report]);
+    const cameraPanel = page === 'home' || page === 'settings';
+    const cameraEnabled = !!config?.settings.cameraEnabled;
+    // Retain the last live frame while a device/effect change prepares the
+    // next stream, instead of destroying and reopening the floating window.
+    if (cameraPanel && state.phase === 'idle' && cameraEnabled && !state.ready && !state.cameraStream) return;
+    void window.desktop.bubble(cameraPanel && state.phase === 'idle' && cameraEnabled && !!state.cameraStream).catch(report);
+  }, [active, page, state.phase, state.cameraStream, state.ready, config?.settings.cameraEnabled, report]);
   useEffect(() => {
     const media = matchMedia('(prefers-color-scheme: dark)');
     const apply = () => document.documentElement.dataset.theme = config?.settings.theme === 'system' ? (media.matches ? 'dark' : 'light') : config?.settings.theme || 'light';
     apply(); media.addEventListener('change', apply); return () => media.removeEventListener('change', apply);
   }, [config?.settings.theme]);
   useEffect(() => { if (!feedback) return; const timer = window.setTimeout(() => setFeedback(''), 2600); return () => window.clearTimeout(timer); }, [feedback]);
-  function navigate(next: string) {
+  async function leaveReview(action: () => void | Promise<void>) {
+    if (leavingReview.current) return;
+    leavingReview.current = true;
+    try { if (!leaveGuard.current || await leaveGuard.current()) await action(); }
+    catch (reason) { report(reason); }
+    finally { leavingReview.current = false; }
+  }
+  function navigate(next: string) { void leaveReview(() => navigateNow(next)); }
+  function navigateNow(next: string) {
     const destination = next.startsWith('settings-') ? 'settings' : next;
     const layout = active && destination !== 'settings' ? (['preparing', 'countdown'].includes(state.phase) ? 'countdown' : state.zoom > 100 ? 'controller-zoom' : 'controller') : destination;
-    void transitionWindow(layout, () => {
+    return transitionWindow(layout, () => {
       setError(''); engine.clearError();
       if (next.startsWith('settings-')) { setTab(next.split('-')[1]); setPage('settings'); }
       else { if (next === 'settings') setTab('audio'); setPage(next); }
@@ -67,7 +83,7 @@ export default function App() {
   }
   async function start() {
     if (savingSettings || active || !config) return;
-    if (state.phase === 'finished') { engine.reset(); navigate('home'); return; }
+    if (state.phase === 'finished') { again(); return; }
     if (!source) { startingAfterPick.current = true; navigate('sources'); return; }
     setError(''); await engine.start(source.id, source.crop, source.displayId);
   }
@@ -109,7 +125,7 @@ export default function App() {
         else { stopShortcutDeadline.current = Date.now() + 1800; setFeedback('Pulsa otra vez el atajo de iniciar para detener la grabación.'); }
       } else if (active) stop();
       else if (page === 'home') void start();
-      else { engine.reset(); navigate('home'); setFeedback('Listo. Pulsa el atajo otra vez para iniciar.'); }
+      else void leaveReview(async () => { setRecording(null); engine.reset(); await navigateNow('home'); setFeedback('Listo. Pulsa el atajo otra vez para iniciar.'); });
     }
     if (command === 'pause') engine.pause();
     if (command === 'mic') { if (active) engine.toggleMic(); else if (config) void change({ micEnabled: !config.settings.micEnabled }); }
@@ -124,11 +140,13 @@ export default function App() {
     if (command === 'camera-image') cameraShortcut('image');
     if (command === 'stop-exit' && !exiting.current) {
       exiting.current = true;
-      void engine.stop().then(async r => { if (r && !r.saved) await window.desktop.save(r.id, r.title); await window.desktop.exitReady(); }).catch(e => { exiting.current = false; report(e); });
+      void engine.stop().catch(report).finally(() => { exiting.current = false; });
     }
+    if (command === 'close-review') void leaveReview(async () => { setRecording(null); await navigateNow('library'); await window.desktop.closeReviewed(); });
+    if (command === 'exit-review') void leaveReview(() => window.desktop.exitReady());
   }), [active, page, source, config, savingSettings, state.phase]);
   async function folder() { try { const root = await window.desktop.chooseFolder(); if (root && config) setConfig({ ...config, root }); } catch (e) { report(e); } }
-  const again = () => { setRecording(null); engine.reset(); navigate('home'); };
+  const again = () => { void leaveReview(async () => { setRecording(null); engine.reset(); await navigateNow('home'); }); };
   const problem = error || state.error || state.warning;
   const message = problem || feedback;
   if (!config) return <div className="app-shell loading"><BrandMark /><p>{error || 'Abriendo Tomixel…'}</p></div>;
@@ -138,7 +156,7 @@ export default function App() {
       {page === 'settings' && <SettingsScreen config={config} state={state} initialTab={tab} change={change} folder={() => void folder()} back={active ? closeRecordingSettings : () => navigate('home')} error={report} />}
       {page === 'sources' && <SourcePicker back={() => { startingAfterPick.current = false; navigate('home'); }} error={report} select={s => { setSource(s); navigate('home'); if (startingAfterPick.current) { startingAfterPick.current = false; void engine.start(s.id, s.crop, s.displayId); } }} />}
       {page === 'library' && <Library back={again} error={report} recovered={config.recovered} open={r => { setRecording(r); navigate('preview'); }} />}
-      {page === 'preview' && recording && <Preview recording={recording} update={setRecording} back={() => navigate('library')} again={again} error={report} />}
+      {page === 'preview' && recording && <Preview recording={recording} update={setRecording} back={() => navigate('library')} again={again} error={report} registerLeaveGuard={registerLeaveGuard} />}
       {page === 'help' && <Help back={() => navigate('home')} navigate={navigate} version={config.version} tutorial={() => { navigate('home'); setShowTutorial(true); }} />}
     </>}
     {message && <div className={`notice ${!problem ? 'success-notice' : ''} ${active ? 'compact-notice' : ''}`} role={problem ? 'alert' : 'status'}>{problem ? <AlertCircle size={17} /> : <CircleCheck size={17} />}<span>{message}</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => { setError(''); setFeedback(''); engine.clearError(); }}><X size={15} /></button></div>}

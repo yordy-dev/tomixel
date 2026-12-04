@@ -155,5 +155,9 @@ export class RecordingStore {
     }
     return true;
   }
+  async discardTemporary(id: string) {
+    if (this.find(id).saved) throw new Error('Un borrador guardado no se puede descartar como temporal.');
+    return this.trash(id, file => fs.unlink(file));
+  }
   async closeHandles() { for (const handle of this.active.values()) await handle.close().catch(() => {}); this.active.clear(); }
 }

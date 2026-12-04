@@ -1,0 +1,78 @@
+{
+  "documento": {
+    "width": 1600,
+    "height": 900,
+    "targets": {}
+  },
+  "inicio": {
+    "width": 360,
+    "height": 660,
+    "targets": {
+      "source": {
+        "x": 180,
+        "y": 146.5
+      },
+      "record": {
+        "x": 180,
+        "y": 440.5
+      }
+    }
+  },
+  "fuentes": {
+    "width": 800,
+    "height": 660,
+    "targets": {
+      "screen": {
+        "x": 217,
+        "y": 354.5625
+      }
+    }
+  },
+  "cuenta": {
+    "width": 1600,
+    "height": 900,
+    "targets": {}
+  },
+  "control": {
+    "width": 450,
+    "height": 175,
+    "targets": {
+      "zoom": {
+        "x": 259.3984375,
+        "y": 100
+      },
+      "stop": {
+        "x": 397.0546875,
+        "y": 100
+      }
+    }
+  },
+  "zoom": {
+    "width": 560,
+    "height": 475,
+    "targets": {
+      "stop": {
+        "x": 497.9453125,
+        "y": 100
+      }
+    }
+  },
+  "editor": {
+    "width": 980,
+    "height": 820,
+    "targets": {
+      "save": {
+        "x": 671.2265625,
+        "y": 161.296875
+      }
+    }
+  },
+  "validation": {
+    "recording": "e6664731-78fa-48bd-9aad-02138113f143",
+    "duration": 3.876800000011921,
+    "exported": true,
+    "errors": [],
+    "profile": "C:\\Users\\yodrf\\Documents\\trabajo-code\\grabadora de pantalla\\test-results\\demo-flow-1796399078690\\profile",
+    "backdropId": 2
+  }
+}

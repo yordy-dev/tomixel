@@ -13,6 +13,12 @@ export class Windows {
   main!: BrowserWindow;
   camera: BrowserWindow | null = null;
   teleprompter: BrowserWindow | null = null;
+  private teleprompterRequested = false;
+  private teleprompterReady = false;
+  private teleprompterDrag: { cursor: Electron.Point; window: Electron.Point } | null = null;
+  private teleprompterPointerTimer: NodeJS.Timeout | null = null;
+  private teleprompterIgnoresMouse = false;
+  private teleprompterRevealTimer: NodeJS.Timeout | null = null;
   private lastPage = '';
   private beforeCountdown: Electron.Rectangle | null = null;
   private bubbleBounds: Electron.Rectangle | null = null;
@@ -111,20 +117,78 @@ export class Windows {
   }
   showTeleprompter(s: Settings) {
     if (this.teleprompter && !this.teleprompter.isDestroyed()) {
-      if (this.teleprompter.isVisible()) { this.hideTeleprompter(); return; }
-      this.teleprompter.show(); this.teleprompter.setContentProtection(true); this.teleprompter.focus(); this.teleprompter.webContents.send('bubble-config', s); this.teleprompter.webContents.send('teleprompter-visibility', true); return;
+      if (this.teleprompterRequested) { this.hideTeleprompter(); return; }
+      this.teleprompterRequested = true;
+      if (this.teleprompterReady) this.revealTeleprompter(s);
+      return;
     }
+    this.teleprompterRequested = true; this.teleprompterReady = false; this.teleprompterIgnoresMouse = false;
     const area = screen.getDisplayMatching(this.main.getBounds()).workArea;
     this.teleprompter = new BrowserWindow({ width: s.teleprompterWidth, height: 330, x: area.x + Math.round((area.width - s.teleprompterWidth) / 2), y: area.y + 24, show: false, frame: false, transparent: true, backgroundColor: '#00000000', resizable: true, minWidth: 360, minHeight: 180, alwaysOnTop: true, skipTaskbar: true, title: 'Tomixel Teleprompter', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, spellcheck: false } });
     this.blockCloseShortcut(this.teleprompter);
     this.teleprompter.setContentProtection(true);
+    const prompt = this.teleprompter;
+    prompt.setHasShadow(false);
+    prompt.on('blur', () => { if (this.teleprompterRequested) this.reinforceOverlay(prompt); });
+    prompt.on('show', () => this.pinOverlay(prompt));
+    prompt.on('move', () => { prompt.setContentProtection(true); this.pinOverlay(prompt); this.updateTeleprompterPointer(); });
     this.teleprompter.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     this.teleprompter.webContents.on('will-navigate', (event, url) => { if (!trusted(url)) event.preventDefault(); });
     if (devURL) void this.teleprompter.loadURL(`${devURL}/#teleprompter`); else void this.teleprompter.loadFile(entry, { hash: 'teleprompter' });
-    this.teleprompter.once('ready-to-show', () => { if (this.teleprompter) { this.teleprompter.show(); this.teleprompter.setContentProtection(true); this.teleprompter.webContents.send('bubble-config', s); this.teleprompter.webContents.send('teleprompter-visibility', true); } });
-    this.teleprompter.on('closed', () => { this.teleprompter = null; });
+    this.teleprompter.once('ready-to-show', () => { this.teleprompterReady = true; this.revealTeleprompter(s); });
+    this.teleprompter.on('closed', () => { this.stopTeleprompterPointer(); this.teleprompter = null; this.teleprompterRequested = false; this.teleprompterReady = false; this.teleprompterDrag = null; });
   }
-  hideTeleprompter() { if (this.teleprompter && !this.teleprompter.isDestroyed()) { this.teleprompter.webContents.send('teleprompter-visibility', false); this.teleprompter.hide(); } }
+  private revealTeleprompter(s: Settings) {
+    const win = this.teleprompter;
+    if (!win || win.isDestroyed() || !this.teleprompterRequested) return;
+    // Reopening a layered HWND can leave its old surface in desktop capture.
+    // Refresh exclusion while transparent, then reveal after composition settles.
+    win.setOpacity(0); win.setContentProtection(false);
+    win.setContentProtection(true);
+    win.webContents.send('bubble-config', s); win.webContents.send('teleprompter-visibility', true);
+    this.pinOverlay(win); win.showInactive();
+    if (this.teleprompterRevealTimer) clearTimeout(this.teleprompterRevealTimer);
+    this.teleprompterRevealTimer = setTimeout(() => {
+      this.teleprompterRevealTimer = null;
+      if (this.teleprompterRequested && this.teleprompter === win && !win.isDestroyed()) { win.setContentProtection(true); win.setOpacity(1); }
+    }, 180);
+    this.stopTeleprompterPointer(); this.updateTeleprompterPointer();
+    this.teleprompterPointerTimer = setInterval(() => this.updateTeleprompterPointer(), 16);
+  }
+  private stopTeleprompterPointer() {
+    if (this.teleprompterPointerTimer) clearInterval(this.teleprompterPointerTimer);
+    this.teleprompterPointerTimer = null;
+  }
+  private updateTeleprompterPointer() {
+    const win = this.teleprompter;
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    const bounds = win.getBounds(), cursor = screen.getCursorScreenPoint();
+    const x = cursor.x - bounds.x, y = cursor.y - bounds.y;
+    // Header/footer match the existing 40px/52px CSS rows. Keep native resize
+    // edges interactive while allowing clicks and wheel through the script.
+    const inside = x >= 0 && y >= 0 && x < bounds.width && y < bounds.height;
+    const chrome = inside && (y < 40 || y >= bounds.height - 52 || x < 6 || x >= bounds.width - 6);
+    const ignore = !this.teleprompterDrag && !chrome;
+    if (ignore === this.teleprompterIgnoresMouse) return;
+    win.setIgnoreMouseEvents(ignore, { forward: true });
+    win.setContentProtection(true); this.teleprompterIgnoresMouse = ignore;
+  }
+  hideTeleprompter() {
+    this.stopTeleprompterPointer();
+    if (this.teleprompterRevealTimer) clearTimeout(this.teleprompterRevealTimer);
+    this.teleprompterRevealTimer = null;
+    this.teleprompterRequested = false; this.teleprompterDrag = null;
+    if (this.teleprompter && !this.teleprompter.isDestroyed()) { this.teleprompter.webContents.send('teleprompter-visibility', false); this.teleprompter.hide(); }
+  }
+  dragTeleprompter(action: 'start' | 'move' | 'end') {
+    const win = this.teleprompter;
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    const cursor = screen.getCursorScreenPoint();
+    if (action === 'start') { const [x, y] = win.getPosition(); this.teleprompterDrag = { cursor, window: { x, y } }; this.updateTeleprompterPointer(); return; }
+    const start = this.teleprompterDrag;
+    if (start) win.setPosition(start.window.x + cursor.x - start.cursor.x, start.window.y + cursor.y - start.cursor.y);
+    if (action === 'end') { this.teleprompterDrag = null; this.updateTeleprompterPointer(); }
+  }
   prepareForCapture() { if (this.teleprompter && !this.teleprompter.isDestroyed() && this.teleprompter.isVisible()) this.teleprompter.setContentProtection(true); }
   stageLayout(page: string, s: Settings) {
     if (this.main.isDestroyed()) return;

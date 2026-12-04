@@ -5,6 +5,7 @@ import path from 'node:path';
 import ffmpegStatic from 'ffmpeg-static';
 import type { EditorMedia, Recording } from '../../shared/types';
 import type { RecordingStore } from './storage';
+import { normalizedAudioFilter } from './audio-level';
 
 const pending = new Map<string, Promise<EditorMedia>>();
 const media = new Map<string, { video: string; waveform: string | null; fps: number }>();
@@ -97,7 +98,8 @@ export async function prepareEditorProxy(store: RecordingStore, recording: Recor
     } catch {
       progress?.(1, 'Indexando video');
       const rate = String(Number(outputFps.toFixed(3))), gop = String(Math.max(1, Math.round(outputFps)));
-      await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-map', '0:v:0', '-map', '0:a?', '-vf', `fps=${rate}`, '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '25', '-r', rate, '-fps_mode', 'cfr', '-g', gop, '-keyint_min', gop, '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', partial], recording.duration, value => progress?.(value, 'Preparando búsqueda precisa'));
+      const audio = await normalizedAudioFilter(source);
+      await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-map', '0:v:0', '-map', '0:a?', '-vf', `fps=${rate}`, ...(audio ? ['-af', audio] : []), '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '25', '-r', rate, '-fps_mode', 'cfr', '-g', gop, '-keyint_min', gop, '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', partial], recording.duration, value => progress?.(value, 'Preparando búsqueda precisa'));
       await fs.rm(target, { force: true });
       await fs.rename(partial, target);
     } finally {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Check, Clipboard, Download, FolderOpen, Pause, Play, Redo2, RotateCcw, Save, Scissors, Trash2, Undo2, X } from 'lucide-react';
+import { Camera, Check, Clipboard, Download, FastForward, FolderOpen, Maximize, Minimize, MoreHorizontal, Pause, Play, Redo2, Rewind, RotateCcw, Save, Scissors, StepBack, StepForward, Trash2, Undo2, X } from 'lucide-react';
 import type { CutRange, Recording } from '../../shared/types';
 import { Header } from '../components/ui';
 import { mergeCuts, skipRemovedTime } from '../services/editor';
@@ -38,12 +38,89 @@ async function makeTimelineAssets(source: string, total: number) {
   video.removeAttribute('src'); video.load(); return thumbnails;
 }
 
-export function Preview({ recording, update, back, again, error }: { recording: Recording; update: (r: Recording) => void; back: () => void; again: () => void; error: (e: unknown) => void }) {
+export function Preview({ recording, update, back, again, error, registerLeaveGuard }: { recording: Recording; update: (r: Recording) => void; back: () => void; again: () => void; error: (e: unknown) => void; registerLeaveGuard: (guard: (() => Promise<boolean>) | null) => void }) {
+  const moreMenu = useRef<HTMLDetailsElement>(null);
+  const discarded = useRef(false);
+  const [playing, setPlaying] = useState(false);
+  const player = useRef<HTMLDivElement>(null), controlsTimer = useRef<number | undefined>(undefined);
+  const controlsHeld = useRef(false), scrubWasPlaying = useRef<boolean | null>(null);
+  const clickTimer = useRef<number | undefined>(undefined), clickWasPaused = useRef(true);
+  const [controlsVisible, setControlsVisible] = useState(false), [fullscreen, setFullscreen] = useState(false);
+  function hidePlayerControls() { window.clearTimeout(controlsTimer.current); if (!controlsHeld.current) setControlsVisible(false); }
+  function showPlayerControls() {
+    window.clearTimeout(controlsTimer.current); setControlsVisible(true);
+    if (!controlsHeld.current) controlsTimer.current = window.setTimeout(() => setControlsVisible(false), 2000);
+  }
+  function beginControls() { controlsHeld.current = true; showPlayerControls(); }
+  function finishScrub() {
+    const resume = scrubWasPlaying.current; scrubWasPlaying.current = null;
+    const element = video.current;
+    if (resume && element && element.currentTime < element.duration) void element.play().catch(error);
+  }
+  function finishControls() {
+    if (!controlsHeld.current) return;
+    controlsHeld.current = false; finishScrub();
+    if (player.current?.matches(':hover')) showPlayerControls(); else hidePlayerControls();
+  }
+  function cancelVideoClick() { window.clearTimeout(clickTimer.current); }
+  function togglePlayback() {
+    cancelVideoClick(); const element = video.current;
+    if (element?.paused) void element.play().catch(error); else element?.pause();
+  }
+  function videoClick(event: React.MouseEvent<HTMLVideoElement>) {
+    cancelVideoClick();
+    if (event.detail > 1) return;
+    clickWasPaused.current = video.current?.paused ?? true;
+    clickTimer.current = window.setTimeout(togglePlayback, 300);
+  }
+  function videoDoubleClick() {
+    cancelVideoClick(); const element = video.current;
+    if (element && element.paused !== clickWasPaused.current) {
+      if (clickWasPaused.current) element.pause(); else void element.play().catch(error);
+    }
+    void toggleFullscreen();
+  }
+  useEffect(() => {
+    const changed = () => { setFullscreen(document.fullscreenElement === player.current); showPlayerControls(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && document.fullscreenElement === player.current) { event.preventDefault(); void document.exitFullscreen().catch(error); } };
+    document.addEventListener('fullscreenchange', changed);
+    document.addEventListener('keydown', escape);
+    document.addEventListener('pointerup', finishControls); document.addEventListener('pointercancel', finishControls);
+    return () => { document.removeEventListener('fullscreenchange', changed); document.removeEventListener('keydown', escape); document.removeEventListener('pointerup', finishControls); document.removeEventListener('pointercancel', finishControls); window.clearTimeout(controlsTimer.current); cancelVideoClick(); };
+  }, []);
+  useEffect(() => () => cancelVideoClick(), [recording.id]);
+  async function toggleFullscreen() {
+    cancelVideoClick();
+    try { if (document.fullscreenElement === player.current) await document.exitFullscreen(); else await player.current?.requestFullscreen(); }
+    catch (reason) { error(reason); }
+  }
+  function closeMore() { if (moreMenu.current) moreMenu.current.open = false; }
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { if (!moreMenu.current?.contains(event.target as Node)) closeMore(); };
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && moreMenu.current?.open) { closeMore(); moreMenu.current.querySelector('summary')?.focus(); } };
+    document.addEventListener('pointerdown', outside); document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, []);
   const video = useRef<HTMLVideoElement>(null), timeline = useRef<HTMLDivElement>(null), drag = useRef<{ kind: 'select'; start: number; moved: boolean } | { kind: 'resize'; index: number; edge: 'start' | 'end' } | null>(null), manualSeek = useRef<number | null>(null), manualSeekTimer = useRef<number | undefined>(undefined), editsReady = useRef(false);
   const [title, setTitle] = useState(recording.title), [busy, setBusy] = useState(false), [loadingEditor, setLoadingEditor] = useState(true), [source, setSource] = useState(''), [progress, setProgress] = useState({ percent: 0, stage: 'Preparando vista previa' });
   const [mediaDuration, setMediaDuration] = useState(recording.duration), [mediaFps, setMediaFps] = useState(30), [playhead, setPlayhead] = useState(0), [selection, setSelection] = useState<CutRange | null>(null), [cutDraft, setCutDraft] = useState<{ index: number; range: CutRange } | null>(null);
   const [history, setHistory] = useState<CutRange[][]>([recording.cuts || []]), [historyIndex, setHistoryIndex] = useState(0), [exported, setExported] = useState(''), [assets, setAssets] = useState<{ thumbnails: string[]; waveform: string | null }>({ thumbnails: [], waveform: null }), [shot, setShot] = useState<HTMLCanvasElement | null>(null), [exportProgress, setExportProgress] = useState<{ percent: number; stage: string } | null>(null);
   const cuts = history[historyIndex] || [], total = Math.max(.1, mediaDuration || recording.duration || .1), removed = cuts.reduce((sum, cut) => sum + cut.end - cut.start, 0), remaining = Math.max(0, total - removed), frame = 1 / Math.max(1, mediaFps);
+  useEffect(() => { void window.desktop.reviewActive(true).catch(error); return () => { void window.desktop.reviewActive(false).catch(error); }; }, []);
+  useEffect(() => {
+    registerLeaveGuard(async () => {
+      if (discarded.current) return true;
+      if (busy || loadingEditor) { error(new Error('Espera a que termine la operación antes de salir.')); return false; }
+      cancelVideoClick(); video.current?.pause();
+      setBusy(true);
+      try {
+        if (document.fullscreenElement === player.current) await document.exitFullscreen();
+        return await window.desktop.leaveRecording(recording.id, title);
+      } catch (reason) { error(reason); return false; }
+      finally { setBusy(false); }
+    });
+    return () => registerLeaveGuard(null);
+  });
   const tickCount = Math.min(11, Math.max(5, Math.ceil(total / 12))), ticks = useMemo(() => Array.from({ length: tickCount }, (_, index) => total * index / (tickCount - 1)), [tickCount, total]);
   useEffect(() => window.desktop.onEditorProgress(value => { if (value.id !== recording.id) return; if (value.stage === 'Exportando MP4') setExportProgress({ percent: value.percent, stage: value.stage }); else setProgress({ percent: value.percent, stage: value.stage }); }), [recording.id]);
   useEffect(() => { let alive = true; editsReady.current = false; setTitle(recording.title); setMediaDuration(recording.duration); setMediaFps(30); setPlayhead(0); setSelection(null); setCutDraft(null); setHistory([recording.cuts || []]); setHistoryIndex(0); setExported(''); setExportProgress(null); setSource(''); setAssets({ thumbnails: [], waveform: null }); setLoadingEditor(true); setProgress({ percent: 0, stage: 'Preparando vista previa' }); void window.desktop.editorProxy(recording.id).then(value => { if (alive) { setSource(value.url); setMediaFps(value.fps); setAssets(current => ({ ...current, waveform: value.waveform })); } }).catch(error).finally(() => { if (alive) { setLoadingEditor(false); editsReady.current = true; } }); return () => { alive = false; window.clearTimeout(manualSeekTimer.current); }; }, [recording.id]);
@@ -53,6 +130,7 @@ export function Preview({ recording, update, back, again, error }: { recording: 
   function undo() { if (historyIndex > 0) { setHistoryIndex(current => current - 1); setSelection(null); } }
   function redo() { if (historyIndex < history.length - 1) { setHistoryIndex(current => current + 1); setSelection(null); } }
   function seek(seconds: number, keepPlaying = false) { const next = clamp(seconds, total); manualSeek.current = next; window.clearTimeout(manualSeekTimer.current); manualSeekTimer.current = window.setTimeout(() => { manualSeek.current = null; }, 500); setPlayhead(next); if (video.current) { if (!keepPlaying) video.current.pause(); video.current.currentTime = next; } }
+  function movePlayback(direction: -1 | 1) { cancelVideoClick(); const element = video.current; if (element) seek(element.currentTime + direction * (element.paused ? frame : 5), !element.paused); }
   function updatePlayback(element: HTMLVideoElement) { if (manualSeek.current !== null && Math.abs(element.currentTime - manualSeek.current) <= .12) { setPlayhead(manualSeek.current); manualSeek.current = null; window.clearTimeout(manualSeekTimer.current); return; } const next = clamp(skipRemovedTime(element.currentTime, cuts), total); if (Math.abs(next - element.currentTime) > .02) element.currentTime = next; setPlayhead(next); }
   function removeSelection() { if (!selection || selection.end - selection.start < .05) return; commit([...cuts, selection]); setSelection(null); }
   function positionClient(clientX: number) { const box = timeline.current?.getBoundingClientRect(); return box ? clamp((clientX - box.left) / box.width * total, total) : 0; }
@@ -62,16 +140,44 @@ export function Preview({ recording, update, back, again, error }: { recording: 
   function pointerEnd(event: React.PointerEvent<HTMLDivElement>) { const active = drag.current; drag.current = null; if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); if (!active) return; if (active.kind === 'select') { if (!active.moved) setSelection(null); return; } setCutDraft(current => { if (current) commit(cuts.map((cut, index) => index === current.index ? current.range : cut)); return null; }); }
   useEffect(() => { function keyboard(event: KeyboardEvent) { const node = event.target as HTMLElement | null; if (node?.matches('input, textarea, button, select') || loadingEditor) return; if (event.code === 'Space') { event.preventDefault(); if (video.current?.paused) void video.current.play(); else video.current?.pause(); } if (event.key === 'ArrowLeft') { event.preventDefault(); seek(playhead - frame); } if (event.key === 'ArrowRight') { event.preventDefault(); seek(playhead + frame); } if (event.key.toLowerCase() === 'i') setSelection(current => ({ start: current?.start ?? playhead, end: Math.max(current?.end ?? playhead, playhead) })); if (event.key.toLowerCase() === 'o') setSelection(current => ({ start: Math.min(current?.start ?? playhead, playhead), end: playhead })); if (event.key === 'Delete') removeSelection(); if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); } if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); } } window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard); });
   async function save() { setBusy(true); try { update(await window.desktop.save(recording.id, title)); } catch (e) { error(e); } finally { setBusy(false); } }
-  async function discard() { setBusy(true); try { if (await window.desktop.discard(recording.id)) back(); } catch (e) { error(e); } finally { setBusy(false); } }
-  async function exportVideo() { setBusy(true); setExported(''); setExportProgress({ percent: 0, stage: 'Exportando MP4' }); try { let current = recording; if (!recording.saved || title !== recording.title) { current = await window.desktop.save(recording.id, title); update(current); } const result = await window.desktop.exportMp4(current.id, title, cuts, total); if (result) setExported(`MP4 exportado: ${result}`); } catch (e) { if (!(e instanceof Error) || !/cancelada/i.test(e.message)) error(e); else setExported('Exportación cancelada. El original permanece intacto.'); } finally { setBusy(false); setExportProgress(null); } }
+  async function discard() { setBusy(true); try { if (await window.desktop.discard(recording.id)) { discarded.current = true; back(); } } catch (e) { error(e); } finally { setBusy(false); } }
+  async function exportVideo() { setBusy(true); setExported(''); setExportProgress({ percent: 0, stage: 'Exportando MP4' }); try { const result = await window.desktop.exportMp4(recording.id, title, cuts, total); if (result) setExported(`MP4 exportado: ${result}`); } catch (e) { if (!(e instanceof Error) || !/cancelada/i.test(e.message)) error(e); else setExported('Exportación cancelada. El original permanece intacto.'); } finally { setBusy(false); setExportProgress(null); } }
   function capture() { try { const element = video.current; if (!element?.videoWidth) throw new Error('Espera a que el fotograma termine de cargar.'); element.pause(); const canvas = document.createElement('canvas'); canvas.width = element.videoWidth; canvas.height = element.videoHeight; const context = canvas.getContext('2d'); if (!context) throw new Error('No se pudo preparar el fotograma.'); context.drawImage(element, 0, 0); setShot(canvas); } catch (reason) { error(reason); } }
   const displayCuts = cutDraft ? cuts.map((cut, index) => index === cutDraft.index ? cutDraft.range : cut) : cuts, percent = (value: number) => `${value / total * 100}%`;
-  return <><Header title="Grabación finalizada" back={back} /><main className="preview-content"><div className="preview-heading"><div><span className="eyebrow">UNA IDEA, AHORA EN VIDEO</span><h1>Así quedó tu grabación</h1></div><span className={`saved-badge ${recording.saved ? 'is-saved' : ''}`}>{recording.saved ? <><Check size={14} />Guardado</> : recording.recovered ? 'Recuperada' : 'Sin guardar'}</span></div>
-    <div className="editor-player">{loadingEditor && <div className="editor-loading" role="status"><span>{progress.stage} · {progress.percent}%</span><div className="editor-progress"><i style={{ width: `${progress.percent}%` }} /></div><small>El original permanece intacto.</small></div>}{source && <video ref={video} className="final-video" crossOrigin="anonymous" src={source} preload="auto" onLoadedMetadata={event => { const seconds = event.currentTarget.duration; if (Number.isFinite(seconds) && seconds > 0) setMediaDuration(seconds); }} onTimeUpdate={event => updatePlayback(event.currentTarget)} onSeeked={event => updatePlayback(event.currentTarget)} onError={() => error(new Error('No se pudo preparar la vista previa. El WebM original sigue disponible.'))} />}</div>
-    <div className="editor-transport"><button className="icon-button" disabled={!source} aria-label="Reproducir o pausar" onClick={() => { if (video.current?.paused) void video.current.play(); else video.current?.pause(); }}>{video.current?.paused === false ? <Pause size={18} /> : <Play size={18} />}</button><strong>{preciseTime(playhead)}</strong><span>/ {preciseTime(total)}</span><button className="text-button" disabled={!source} onClick={() => seek(playhead - frame)}>← 1 fotograma</button><button className="text-button" disabled={!source} onClick={() => seek(playhead + frame)}>1 fotograma →</button><button className="secondary" disabled={!source} onClick={capture}><Camera size={15} />Capturar</button></div>
+  return <><Header title="Grabación finalizada" back={back} /><main className="preview-content">
+    <div className="preview-heading"><h1>Así quedó tu grabación</h1>{recording.recovered && !recording.saved && <span className="saved-badge">Recuperada</span>}</div>
+    <div className="preview-topbar">
+      <label className="preview-name">Nombre<input aria-label="Nombre de grabación" value={title} maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
+      <div className="preview-actions">
+        <button className={`secondary preview-save ${recording.saved && title === recording.title ? 'is-saved' : ''}`} onClick={() => void save()} disabled={busy || (recording.saved && title === recording.title)}>{recording.saved && title === recording.title ? <Check size={17} /> : <Save size={17} />}{recording.saved && title === recording.title ? 'Borrador guardado' : recording.saved ? 'Guardar nombre' : 'Guardar borrador'}</button>
+        <button className="secondary export-button" disabled={busy || remaining < .1} onClick={() => void exportVideo()}><Download size={17} />{cuts.length ? 'Descargar MP4 editado' : 'Descargar MP4'}</button>
+        <details className="preview-more" ref={moreMenu}>
+          <summary className="icon-button" role="button" aria-label="Más opciones de grabación"><MoreHorizontal size={20} /></summary>
+          <div className="preview-more-menu">
+            <button disabled={busy || !source} onClick={() => { closeMore(); capture(); }}><Camera size={16} />Capturar</button>
+            <button disabled={busy} onClick={() => { closeMore(); void window.desktop.openFolder(recording.id).catch(error); }}><FolderOpen size={16} />Abrir ubicación</button>
+            <button disabled={busy} onClick={() => { closeMore(); again(); }}><RotateCcw size={16} />Grabar otra vez</button>
+            <button className="danger" disabled={busy} onClick={() => { closeMore(); void discard(); }}><Trash2 size={16} />Descartar grabación</button>
+          </div>
+        </details>
+      </div>
+    </div>
+    {exportProgress && <div className="export-progress" role="status"><span>{exportProgress.stage} · {exportProgress.percent}%</span><div className="editor-progress"><i style={{ width: `${exportProgress.percent}%` }} /></div><button className="text-button" onClick={() => void window.desktop.cancelExport(recording.id)}>Cancelar exportación</button></div>}{exported && <p className="export-success" role="status"><Check size={15} />{exported}</p>}
+    <div ref={player} className={`editor-player ${controlsVisible ? 'controls-visible' : ''}`} role="group" aria-label="Reproductor de grabación" tabIndex={0} onPointerDownCapture={beginControls} onMouseEnter={showPlayerControls} onMouseMove={showPlayerControls} onMouseLeave={hidePlayerControls} onFocusCapture={event => { if ((event.target as HTMLElement).matches(':focus-visible')) showPlayerControls(); }} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hidePlayerControls(); }}>{loadingEditor && <div className="editor-loading" role="status"><span>{progress.stage} · {progress.percent}%</span><div className="editor-progress"><i style={{ width: `${progress.percent}%` }} /></div><small>El original permanece intacto.</small></div>}{source && <video ref={video} className="final-video" onClick={videoClick} onDoubleClick={videoDoubleClick} crossOrigin="anonymous" src={source} preload="auto" onLoadedMetadata={event => { const seconds = event.currentTarget.duration; if (Number.isFinite(seconds) && seconds > 0) setMediaDuration(seconds); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} onTimeUpdate={event => updatePlayback(event.currentTarget)} onSeeked={event => updatePlayback(event.currentTarget)} onError={() => error(new Error('No se pudo preparar la vista previa. El WebM original sigue disponible.'))} />}
+      <div className="player-overlay player-created"><span>Creado</span><time dateTime={recording.createdAt}>{new Date(recording.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</time></div>
+      <div className="player-overlay editor-transport">
+        <button className="icon-button" disabled={!source} aria-label={playing ? 'Retroceder 5 segundos' : 'Retroceder un fotograma'} title={playing ? 'Retroceder 5 segundos' : 'Retroceder un fotograma'} onClick={() => movePlayback(-1)}>{playing ? <Rewind size={18} /> : <StepBack size={18} />}</button>
+        <button className="icon-button player-play" disabled={!source} aria-label="Reproducir o pausar" onClick={togglePlayback}>{playing ? <Pause size={20} /> : <Play size={20} />}</button>
+        <button className="icon-button" disabled={!source} aria-label={playing ? 'Avanzar 5 segundos' : 'Avanzar un fotograma'} title={playing ? 'Avanzar 5 segundos' : 'Avanzar un fotograma'} onClick={() => movePlayback(1)}>{playing ? <FastForward size={18} /> : <StepForward size={18} />}</button>
+        <strong>{preciseTime(playhead)}</strong>
+      </div>
+      <div className="player-overlay player-stats"><span>Duración <strong>{duration(total)}</strong></span><span>Tamaño <strong>{bytes(recording.size)}</strong></span></div>
+      <button className="icon-button player-overlay player-fullscreen" disabled={!source} aria-label={fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick={() => void toggleFullscreen()}>{fullscreen ? <Minimize size={20} /> : <Maximize size={20} />}</button>
+      <input className="player-overlay player-progress" type="range" aria-label="Posición de reproducción" aria-valuetext={`${duration(playhead)} de ${duration(total)}`} min={0} max={total} step={frame} value={Math.min(total, playhead)} disabled={!source} style={{ '--played': `${Math.min(100, playhead / total * 100)}%` } as React.CSSProperties} onPointerDown={() => { cancelVideoClick(); scrubWasPlaying.current = !video.current?.paused; video.current?.pause(); }} onPointerUp={finishScrub} onPointerCancel={finishScrub} onLostPointerCapture={finishScrub} onChange={event => seek(Number(event.currentTarget.value), scrubWasPlaying.current === null && !video.current?.paused)} />
+    </div>
     <section className="timeline-editor" aria-label="Editor de cortes"><div className="trim-heading"><span><Scissors size={17} />Línea de tiempo avanzada</span><small>{cuts.length ? `Los cortes se guardan automáticamente · ${cuts.length}/100.` : `Arrastra para seleccionar un tramo · ${mediaFps.toFixed(mediaFps % 1 ? 2 : 0)} FPS.`}</small></div><div className="timeline-ruler">{ticks.map(tick => <span key={tick} style={{ left: percent(tick) }}>{preciseTime(tick)}</span>)}</div><div ref={timeline} className="visual-timeline advanced" onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd}><div className="timeline-thumbnails" aria-hidden="true">{assets.thumbnails.map((image, index) => <img src={image} key={index} alt="" draggable={false} />)}</div>{assets.waveform && <img className="waveform-image" src={assets.waveform} alt="Forma de onda del audio" />}{displayCuts.map((cut, index) => <div className="removed-range" key={`${cut.start}-${cut.end}`} style={{ left: percent(cut.start), width: percent(cut.end - cut.start) }}><button type="button" className="restore-cut" aria-label={`Restaurar corte ${index + 1}`} onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); commit(cuts.filter((_, item) => item !== index)); }}><span>Eliminado</span></button><button type="button" className="cut-handle cut-handle-start" aria-label={`Ajustar inicio del corte ${index + 1}`} onPointerDown={event => startResize(event, index, 'start')} /><button type="button" className="cut-handle cut-handle-end" aria-label={`Ajustar final del corte ${index + 1}`} onPointerDown={event => startResize(event, index, 'end')} /></div>)}{selection && selection.end - selection.start >= frame && <div className="selected-range" style={{ left: percent(selection.start), width: percent(selection.end - selection.start) }} />}<b className="playhead" style={{ left: percent(playhead) }} /></div>
       <div className="timeline-help"><span>{selection && selection.end - selection.start >= frame ? `Selección: ${preciseTime(selection.start)} – ${preciseTime(selection.end)} · se quitarán ${preciseTime(selection.end - selection.start)}` : cuts.length ? `${cuts.length} corte${cuts.length > 1 ? 's' : ''} guardado${cuts.length > 1 ? 's' : ''}.` : 'Selecciona con el mouse o usa I/O y las flechas para avanzar por fotograma.'}</span><strong>Resultado: {preciseTime(remaining)}</strong></div>{selection && <div className="precise-selection"><label>Inicio<input type="number" min="0" max={selection.end} step={frame} value={selection.start.toFixed(3)} onChange={event => setSelection({ ...selection, start: clamp(Number(event.target.value), selection.end) })} /></label><label>Final<input type="number" min={selection.start} max={total} step={frame} value={selection.end.toFixed(3)} onChange={event => setSelection({ ...selection, end: clamp(Number(event.target.value), total) })} /></label></div>}<div className="trim-actions"><button className="secondary danger-action" disabled={busy || !selection || selection.end - selection.start < frame} onClick={removeSelection}><Trash2 size={15} />Eliminar tramo</button><button className="text-button" disabled={busy || historyIndex === 0} onClick={undo}><Undo2 size={15} />Deshacer</button><button className="text-button" disabled={busy || historyIndex === history.length - 1} onClick={redo}><Redo2 size={15} />Rehacer</button>{selection && <button className="text-button" onClick={() => setSelection(null)}><X size={15} />Cancelar</button>}</div>
       {cuts.length > 0 && <div className="cut-list">{cuts.map((cut, index) => <div className="cut-item" key={`${cut.start}-${cut.end}`}><span>Corte {index + 1}</span><strong>{preciseTime(cut.start)} – {preciseTime(cut.end)}</strong><button className="icon-button" type="button" aria-label={`Restaurar corte ${index + 1}`} onClick={() => commit(cuts.filter((_, item) => item !== index))}><RotateCcw size={14} /></button></div>)}</div>}
     </section>
-    <div className="preview-details"><label>Nombre<input aria-label="Nombre de grabación" value={title} maxLength={160} onChange={event => setTitle(event.target.value)} /></label><div className="stats"><span>Duración<strong>{duration(recording.duration)}</strong></span><span>Tamaño<strong>{bytes(recording.size)}</strong></span><span>Creado<strong>{new Date(recording.createdAt).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</strong></span></div></div>{exportProgress && <div className="export-progress" role="status"><span>{exportProgress.stage} · {exportProgress.percent}%</span><div className="editor-progress"><i style={{ width: `${exportProgress.percent}%` }} /></div><button className="text-button" onClick={() => void window.desktop.cancelExport(recording.id)}>Cancelar exportación</button></div>}<div className="preview-actions"><button className="primary" onClick={() => void save()} disabled={busy || (recording.saved && title === recording.title)}><Save size={17} />{recording.saved ? 'Guardar nombre' : 'Guardar video'}</button><button className="secondary export-button" disabled={busy || remaining < .1} onClick={() => void exportVideo()}><Download size={17} />{busy ? 'Procesando…' : cuts.length ? 'Exportar MP4 editado' : 'Exportar MP4'}</button><button className="secondary" disabled={busy} onClick={() => void window.desktop.openFolder(recording.id).catch(error)}><FolderOpen size={17} />Abrir ubicación</button><button className="icon-button danger" aria-label="Descartar grabación" disabled={busy} onClick={() => void discard()}><Trash2 size={18} /></button><button className="text-button record-again" disabled={busy} onClick={again}><RotateCcw size={16} />Grabar otra vez</button></div>{exported && <p className="export-success" role="status"><Check size={15} />{exported}</p>}</main>{shot && <ScreenshotCrop image={shot} close={() => setShot(null)} fail={error} copy={async value => { setBusy(true); try { if (await window.desktop.copyScreenshot(value)) { setExported('Captura copiada al portapapeles'); setShot(null); } } finally { setBusy(false); } }} />}</>;
+    </main>{shot && <ScreenshotCrop image={shot} close={() => setShot(null)} fail={error} copy={async value => { setBusy(true); try { if (await window.desktop.copyScreenshot(value)) { setExported('Captura copiada al portapapeles'); setShot(null); } } finally { setBusy(false); } }} />}</>;
 }

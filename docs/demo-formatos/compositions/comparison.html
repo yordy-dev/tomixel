@@ -1,0 +1,76 @@
+<template>
+<style>#root{position:absolute;inset:0;background:#f5f5f2}#comparison-canvas{display:block;width:1920px;height:1080px}</style>
+<div id="root" data-composition-id="comparison" data-width="1920" data-height="1080"><canvas id="comparison-canvas" class="clip" data-start="0" data-duration="14" width="1920" height="1080" role="img" aria-label="Comparación ilustrativa: pantalla horizontal, recorte fijo y vertical con seguimiento suave y cámara arriba"></canvas></div>
+<script>
+(() => {
+ const canvas=document.getElementById('comparison-canvas'),ctx=canvas.getContext('2d');
+ const sheet=document.createElement('canvas');sheet.width=960;sheet.height=540;const c=sheet.getContext('2d');
+ const ink='#20272c',muted='#69747c',accent='#f2654e',line='#d9dee1';
+ const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+ const ease=v=>{v=clamp(v);return v*v*(3-2*v);};
+ const move=(t,start,end,a,b)=>a+(b-a)*ease((t-start)/(end-start));
+ const interpolate=(t,points)=>{for(let i=1;i<points.length;i++)if(t<=points[i][0])return move(t,points[i-1][0],points[i][0],points[i-1][1],points[i][1]);return points.at(-1)[1];};
+ function text(context,value,x,y,size=28,color=ink,weight=400){context.fillStyle=color;context.font=`${weight} ${size}px Inter, Arial, sans-serif`;context.fillText(value,x,y);}
+ function box(context,x,y,w,h,r,fill,stroke){context.beginPath();context.roundRect(x,y,w,h,r);context.fillStyle=fill;context.fill();if(stroke){context.strokeStyle=stroke;context.lineWidth=1;context.stroke();}}
+ function pointer(context,x,y,scale=1,click=0){context.save();context.translate(x,y);context.scale(scale,scale);if(click>0){context.beginPath();context.arc(0,0,18+click*20,0,Math.PI*2);context.strokeStyle=`rgba(242,101,78,${1-click})`;context.lineWidth=3;context.stroke();}context.beginPath();context.moveTo(0,0);context.lineTo(0,32);context.lineTo(9,24);context.lineTo(17,40);context.lineTo(24,36);context.lineTo(16,21);context.lineTo(29,19);context.closePath();context.fillStyle='#20272c';context.strokeStyle='#fff';context.lineWidth=2;context.stroke();context.fill();context.restore();}
+ function camera(x,y,w,h,t){
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.fillStyle='#dce5e6';ctx.fillRect(x,y,w,h);ctx.fillStyle='#cbd9dc';ctx.fillRect(x,y+h*.75,w,h*.25);
+  const sway=Math.sin(t*.8)*2;
+  ctx.fillStyle='#738b95';ctx.beginPath();ctx.ellipse(x+w*.5+sway,y+h*.43,h*.145,h*.16,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#49636e';ctx.beginPath();ctx.ellipse(x+w*.5+sway,y+h*1.05,w*.25,h*.40,0,0,Math.PI*2);ctx.fill();
+  text(ctx,'Cámara · 30%',x+18,y+31,23,'#3e5862',500);
+  ctx.restore();
+ }
+ function paintSheet(t,px){
+  c.fillStyle='#fff';c.fillRect(0,0,960,540);c.fillStyle='#eef1f3';c.fillRect(0,0,960,64);
+  text(c,'Mi explicación',26,41,27);text(c,'Documento',366,41,24,muted);text(c,'Opciones',765,41,24,muted);
+  c.strokeStyle=line;c.lineWidth=1;for(const x of [320,640]){c.beginPath();c.moveTo(x,64);c.lineTo(x,540);c.stroke();}
+  text(c,'01  Fórmula',30,133,29,muted,500);text(c,'a² + b² = c²',30,205,38,ink,500);
+  text(c,'a = 3     b = 4',30,268,29);text(c,'c = 5',30,326,38,accent,500);
+  text(c,'02  Resultado',350,133,29,muted,500);box(c,350,164,258,183,12,'#f0f4f5');
+  text(c,'25',377,239,58,ink,500);text(c,'Área calculada',377,288,25,muted);
+  text(c,'03  Compartir',670,133,29,muted,500);text(c,'Documento listo',670,192,27);box(c,670,228,258,68,12,accent);text(c,'Exportar',718,273,29,'#fff',500);
+  for(let j=0;j<3;j++){c.fillStyle='#e7ecee';c.fillRect(30+j*320,400,245,9);c.fillRect(30+j*320,430,192,9);c.fillRect(30+j*320,460,220,9);}
+  const click=t>7.6&&t<8.2?(t-7.6)/.6:0;
+  pointer(c,px,252,.85,click);
+ }
+ function portrait(x,y,w,h,center,t,overview){
+  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.clip();ctx.fillStyle='#e9eff1';ctx.fillRect(x,y,w,h);
+  camera(x,y,w,h*.3,t);
+  const sh=h*.7,sy=y+h*.3,fill=sh/540,fit=w/960,scale=fill+(fit-fill)*overview;
+  const vh=540*scale,vw=960*scale;
+  const cx=center+(480-center)*overview,left=x+w/2-cx*scale,top=sy+(sh-vh)/2;
+  ctx.save();ctx.beginPath();ctx.rect(x,sy,w,sh);ctx.clip();ctx.drawImage(sheet,left,top,vw,vh);ctx.restore();ctx.restore();
+ }
+ function draw(t){
+  t=clamp(t,0,14);ctx.clearRect(0,0,1920,1080);ctx.fillStyle='#f5f5f2';ctx.fillRect(0,0,1920,1080);
+  text(ctx,'TOMIXEL / PROPUESTA VISUAL',96,82,25,muted,500);
+  text(ctx,'La pantalla acompaña lo que explicas.',96,157,54,ink,500);
+  text(ctx,'Original horizontal',96,232,29,ink,500);
+  text(ctx,'Recorte fijo',977,232,29,ink,500);
+  text(ctx,'Seguimiento suave',1430,232,29,ink,500);
+  const px=interpolate(t,[[0,155],[1.8,155],[3.2,800],[5,800],[6.2,155],[7.2,155],[8.1,800],[9.7,800],[10.4,470],[14,470]]);
+  const focus=interpolate(t,[[0,217],[2.0,217],[3.5,743],[5.2,743],[6.5,217],[7.4,217],[8.4,743],[9.8,743],[10.7,480],[14,480]]);
+  const overview=ease((t-11.2)/.8);
+  paintSheet(t,px);
+  ctx.save();ctx.beginPath();ctx.roundRect(96,271,780,439,14);ctx.clip();ctx.drawImage(sheet,96,271,780,439);
+  if(overview<.99){const visible=434+(960-434)*overview,viewCenter=focus+(480-focus)*overview,left=(viewCenter-visible/2)*780/960;
+   ctx.fillStyle='rgba(32,39,44,.18)';ctx.fillRect(96,271,left,439);ctx.fillRect(96+left+visible/960*780,271,780-left-visible/960*780,439);
+   ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.strokeRect(96+left,273,visible/960*780,435);
+  }ctx.restore();
+  portrait(977,271,360,640,480,t,0);portrait(1430,271,360,640,focus,t,overview);
+  const general=t>=11.2;
+  text(ctx,general?'También puedes recuperar el contexto.':'Una fórmula a la izquierda. Un botón a la derecha.',96,798,32,ink,500);
+  text(ctx,general?'Vista general para comparar zonas alejadas.':'El recorte se desplaza sin mover tu cámara.',96,846,27,muted);
+  text(ctx,general?'VER TODA LA PANTALLA':'SEGUIR LA EXPLICACIÓN',1430,966,24,accent,500);
+  ctx.fillStyle='#dfe5e7';ctx.fillRect(96,1010,1694,3);ctx.fillStyle=accent;ctx.fillRect(96,1010,1694*t/14,3);
+  text(ctx,'Simulación de diseño · pantalla ficticia · sin voz',96,1051,22,muted);
+ }
+ const tl=gsap.timeline({paused:true}),clock={time:0};tl.to(clock,{time:14,duration:14,ease:'none',onUpdate:()=>draw(clock.time)});
+ window.__timelines=window.__timelines||{};window.__timelines.comparison=tl;
+ window.addEventListener('hf-seek',event=>draw(event.detail.time));
+ window.TOMIXEL_DEMO={draw,duration:14};draw(0);
+})();
+</script>
+</template>

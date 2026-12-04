@@ -6,6 +6,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import type { CutRange, Recording, Settings } from '../../shared/types';
 import { validTitle, type RecordingStore } from './storage';
 import { keptSegments, normalizeCuts } from './cuts';
+import { normalizedAudioFilter } from './audio-level';
 
 function ffmpegPath() {
   if (!ffmpegStatic) throw new Error('El conversor MP4 no está disponible.');
@@ -46,7 +47,7 @@ function scaleFilter(resolution: Settings['captureResolution']) {
   const [width, height] = limits[resolution];
   return `scale=w='if(gte(iw,ih),min(iw,${width}),min(iw,${height}))':h='if(gte(iw,ih),min(ih,${height}),min(ih,${width}))':force_original_aspect_ratio=decrease:force_divisible_by=2`;
 }
-function editFilter(segments: CutRange[], audio: boolean, scale: string) {
+function editFilter(segments: CutRange[], audio: boolean, scale: string, audioFilter: string) {
   const filters: string[] = [];
   for (const [index, segment] of segments.entries()) {
     const range = `start=${segment.start.toFixed(3)}:end=${segment.end.toFixed(3)}`;
@@ -54,7 +55,8 @@ function editFilter(segments: CutRange[], audio: boolean, scale: string) {
     if (audio) filters.push(`[0:a:0]atrim=${range},asetpts=PTS-STARTPTS[a${index}]`);
   }
   const inputs = segments.map((_, index) => `[v${index}]${audio ? `[a${index}]` : ''}`).join('');
-  filters.push(`${inputs}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[vconcat]${audio ? '[aout]' : ''}`);
+  filters.push(`${inputs}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[vconcat]${audio ? '[aconcat]' : ''}`);
+  if (audio) filters.push(`[aconcat]${audioFilter || 'anull'}[aout]`);
   filters.push(scale ? `[vconcat]${scale}[vout]` : '[vconcat]null[vout]');
   return filters.join(';');
 }
@@ -78,14 +80,15 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
     const disk = await fs.statfs(path.dirname(destination));
     if (disk.bavail * disk.bsize < Math.max(256 * 1024 * 1024, recording.size * 1.15)) throw new Error('No hay espacio suficiente para exportar el MP4 en esa ubicación.');
     const scale = scaleFilter(resolution);
+    const audioFilter = await normalizedAudioFilter(input), audioOptions = audioFilter ? ['-af', audioFilter] : [];
     const outputDuration = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0);
     const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', temporary];
     const resize = scale ? ['-vf', scale] : [];
-    if (!cuts.length) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?', ...resize, ...encode], outputDuration, progress, signal);
-    else if (segments.length === 1) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-ss', segments[0].start.toFixed(3), '-t', (segments[0].end - segments[0].start).toFixed(3), '-map', '0:v:0', '-map', '0:a?', ...resize, ...encode], outputDuration, progress, signal);
+    if (!cuts.length) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
+    else if (segments.length === 1) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-ss', segments[0].start.toFixed(3), '-t', (segments[0].end - segments[0].start).toFixed(3), '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
     else {
       const audio = await hasAudio(input);
-      await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-filter_complex', editFilter(segments, audio, scale), '-map', '[vout]', ...(audio ? ['-map', '[aout]'] : []), ...encode], outputDuration, progress, signal);
+      await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-filter_complex', editFilter(segments, audio, scale, audioFilter), '-map', '[vout]', ...(audio ? ['-map', '[aout]'] : []), ...encode], outputDuration, progress, signal);
     }
     let replaced = false;
     try { await fs.rename(destination, previous); replaced = true; } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }

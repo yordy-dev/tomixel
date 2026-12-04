@@ -1,9 +1,9 @@
 import { app, ipcMain, clipboard, desktopCapturer, dialog, session, shell, nativeImage, screen } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { preferences, storage, windows, state, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady } from '../main/index';
+import { preferences, storage, windows, state, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady, setReviewActive, closeReviewed } from '../main/index';
 import { validateSettings } from '../main/settings';
-import { RecordingStore } from '../main/storage';
+import { RecordingStore, validTitle } from '../main/storage';
 import { trusted } from '../windows/manager';
 import { exportMp4 } from '../main/exporter';
 import { clickMonitor } from '../main/cursor';
@@ -56,8 +56,13 @@ export function registerIPC() {
     }
   };
   handle('bubble-config-current', () => windows.bubbleSettings(preferences.settings), false, true);
-  handle('teleprompter-show', () => windows.showTeleprompter(preferences.settings));
+  handle('teleprompter-show', () => { if (state.phase !== 'finishing') windows.showTeleprompter(preferences.settings); });
   handle('teleprompter-hide', () => windows.hideTeleprompter(), false, true);
+  ipcMain.handle('teleprompter-drag', (event, action) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame || !trusted(event.senderFrame.url) || event.sender !== windows.teleprompter?.webContents) throw new Error('Solicitud no autorizada.');
+    if (action !== 'start' && action !== 'move' && action !== 'end') throw new Error('Movimiento inválido.');
+    windows.dragTeleprompter(action);
+  });
   handle('bubble-move', delta => {
     if (!delta || !Number.isFinite(delta.x) || !Number.isFinite(delta.y) || Math.abs(delta.x) > 5000 || Math.abs(delta.y) > 5000) throw new Error('Movimiento inválido.');
     if (!windows.camera || preferences.settings.cameraView === 'fullscreen') return;
@@ -209,12 +214,30 @@ export function registerIPC() {
     return true;
   }, true);
   handle('library', () => storage.list());
+  handle('review-active', active => { if (typeof active !== 'boolean') throw new Error('Estado inválido.'); setReviewActive(active); });
+  handle('close-reviewed', closeReviewed);
+  handle('leave-recording', async (id, title) => {
+    const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
+    if (exports.has(id)) throw new Error('Espera a que termine la descarga.');
+    if (recording.saved && title === recording.title) return true;
+    const answer = await dialog.showMessageBox(windows.main, {
+      type: 'warning',
+      message: recording.saved ? '¿Guardar los cambios del nombre?' : '¿Salir sin guardar?',
+      detail: recording.saved ? 'El borrador y sus cortes seguirán guardados. Puedes guardar el nuevo nombre o conservar el anterior.' : 'Esta grabación no está guardada. Si sales, se eliminará junto con sus archivos temporales. Los MP4 que ya descargaste se conservarán.',
+      buttons: recording.saved ? ['Guardar cambios', 'Salir sin cambiar el nombre', 'Seguir editando'] : ['Guardar borrador', 'Salir y eliminar', 'Seguir editando'],
+      defaultId: 2, cancelId: 2, noLink: true
+    });
+    if (answer.response === 0) { await storage.save(id, validTitle(title)); return true; }
+    if (answer.response !== 1) return false;
+    if (!recording.saved) { await storage.discardTemporary(id); await clearEditorCache(id); }
+    return true;
+  }, true);
   handle('rename', (id, title) => storage.rename(id, title), true);
   const remove = async (id: string) => {
     const r = storage.list().find(r => r.id === id); if (!r) throw new Error('Grabación no encontrada.');
-    const answer = await dialog.showMessageBox(windows.main, { type: 'warning', message: `¿Eliminar “${r.title}”?`, detail: 'El archivo se moverá a la Papelera de Windows.', buttons: ['Cancelar', 'Mover a la Papelera'], defaultId: 0, cancelId: 0 });
+    const answer = await dialog.showMessageBox(windows.main, { type: 'warning', message: `¿Eliminar “${r.title}”?`, detail: r.saved ? 'El archivo se moverá a la Papelera de Windows.' : 'Se eliminarán definitivamente esta grabación sin guardar y sus archivos temporales.', buttons: ['Cancelar', r.saved ? 'Mover a la Papelera' : 'Eliminar definitivamente'], defaultId: 0, cancelId: 0 });
     if (answer.response !== 1) return false;
-    const removed = await storage.trash(id, file => shell.trashItem(file));
+    const removed = r.saved ? await storage.trash(id, file => shell.trashItem(file)) : await storage.discardTemporary(id);
     await clearEditorCache(id); return removed;
   };
   handle('remove', remove, true); handle('discard', remove, true);

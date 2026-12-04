@@ -2,8 +2,9 @@ import { app } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { defaults, isLegacyTeleprompterText, TELEPROMPTER_SPEEDS, TELEPROMPTER_WELCOME, type Settings } from '../../shared/types';
+import { cameraFrames } from '../../shared/camera-frames';
 
-const settingsSchemaVersion = 11;
+const settingsSchemaVersion = 12;
 
 const shortcutNames = ['record', 'pause', 'mic', 'zoom150', 'zoom200', 'cameraSmall', 'cameraMedium', 'cameraFullscreen', 'cameraImage'] as const;
 const modifierNames = new Set(['CommandOrControl', 'Control', 'Ctrl', 'Alt', 'Shift', 'Super']);
@@ -40,6 +41,7 @@ export function validateSettings(input: unknown): Settings {
     countdown: [0, 3, 5, 10], theme: ['system', 'light', 'dark'],
     cameraView: ['bubble', 'fullscreen', 'image'], captureResolution: ['1080p', '1440p', '2160p', 'native'],
     cameraBackground: ['none', 'blur-soft', 'blur-strong', 'image'],
+    cameraFrame: cameraFrames.map(frame => frame.id),
     voiceProfile: ['natural', 'noisy', 'room', 'speakers']
   };
   for (const [k, values] of Object.entries(choices)) if (!values.includes(s[k])) throw new Error(`Valor inválido: ${k}`);

@@ -1,0 +1,27 @@
+{
+  "text": "Tu próxima idea merece algo mejor que una simple captura. Conoce Tomixel. Graba tu pantalla, tu cámara y tu voz, desde una sola aplicación.",
+  "language": "es",
+  "samples": [
+    {
+      "voice": "ef_dora",
+      "seconds": 8.788,
+      "sample_rate": 24000,
+      "generation_seconds": 7.132432600017637,
+      "mp3": "kokoro-ef_dora.mp3"
+    },
+    {
+      "voice": "em_alex",
+      "seconds": 9.104625,
+      "sample_rate": 24000,
+      "generation_seconds": 4.69511179998517,
+      "mp3": "kokoro-em_alex.mp3"
+    },
+    {
+      "voice": "em_santa",
+      "seconds": 9.222,
+      "sample_rate": 24000,
+      "generation_seconds": 4.577887100051157,
+      "mp3": "kokoro-em_santa.mp3"
+    }
+  ]
+}

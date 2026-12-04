@@ -21,18 +21,23 @@ export let state: Status = { phase: 'idle', elapsed: 0, mic: false, camera: fals
 export let shortcutErrors: string[] = [];
 export let recovered = 0;
 let quitting = false;
+let reviewActive = false, reviewedClose = false;
+export function setReviewActive(active: boolean) { reviewActive = active; }
+export function closeReviewed() { reviewedClose = true; windows.main.close(); }
 let tray: Tray | null = null;
 let blockId: number | undefined;
 const recordingActive = () => ['preparing', 'countdown', 'recording', 'paused', 'finishing'].includes(state.phase);
 export function setStore(value: RecordingStore) { storage = value; }
 export function command(c: Command) { windows.main.webContents.send('command', c); }
 export function setStatus(next: Status) {
+  const wasActive = recordingActive();
   state = next;
   const active = ['preparing', 'countdown', 'recording', 'paused', 'finishing'].includes(state.phase);
   if (active) clickMonitor.activate(); else clickMonitor.stop();
   if (active && blockId === undefined) blockId = powerSaveBlocker.start('prevent-display-sleep');
   if (!active && blockId !== undefined) { powerSaveBlocker.stop(blockId); blockId = undefined; }
   if (!active) windows.showBubble(false, preferences.settings);
+  if (next.phase === 'finishing' || (wasActive && !active)) windows.hideTeleprompter();
 }
 export function registerShortcuts() {
   globalShortcut.unregisterAll(); shortcutErrors = [];
@@ -91,15 +96,11 @@ function showPage(page: string) { showMain(); windows.main.webContents.send('nav
 async function requestExit() {
   if (recordingActive()) {
     showMain();
-    const result = await dialog.showMessageBox(windows.main, { type: 'warning', message: 'Hay una grabación en curso.', detail: '¿Detener, guardar y salir por completo?', buttons: ['Cancelar', 'Detener y salir'], defaultId: 0, cancelId: 0 });
+    const result = await dialog.showMessageBox(windows.main, { type: 'warning', message: 'Hay una grabación en curso.', detail: 'Detén la grabación para revisarla y decidir si deseas guardar un borrador antes de salir.', buttons: ['Cancelar', 'Detener y revisar'], defaultId: 0, cancelId: 0 });
     if (result.response === 1) command('stop-exit');
     return;
   }
-  if (storage.list().some(r => !r.saved)) {
-    showMain();
-    const result = await dialog.showMessageBox(windows.main, { type: 'question', message: 'Hay grabaciones sin guardar.', detail: 'Se conservarán como borradores en la biblioteca.', buttons: ['Volver', 'Conservar y salir'], defaultId: 0, cancelId: 0 });
-    if (result.response !== 1) return;
-  }
+  if (reviewActive) { showMain(); command('exit-review'); return; }
   exitReady();
 }
 
@@ -146,8 +147,8 @@ else {
         return mediaResponse(media, request);
       } catch { return new Response('Not found', { status: 404 }); }
     });
-    session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(!!contents && trusted(contents.getURL()) && ['media', 'display-capture'].includes(permission)));
-    session.defaultSession.setPermissionCheckHandler((contents, permission) => !!contents && trusted(contents.getURL()) && ['media', 'display-capture'].includes(permission));
+    session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(!!contents && trusted(contents.getURL()) && (['media', 'display-capture'].includes(permission) || (permission === 'fullscreen' && contents === windows.main?.webContents))));
+    session.defaultSession.setPermissionCheckHandler((contents, permission) => !!contents && trusted(contents.getURL()) && (['media', 'display-capture'].includes(permission) || (permission === 'fullscreen' && contents === windows.main?.webContents)));
     // The packaged app never loads remote resources, even through an injected URL.
     session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
       const protocol = new URL(details.url).protocol;
@@ -157,6 +158,8 @@ else {
     windows.main.on('close', e => {
       if (quitting) return;
       e.preventDefault();
+      if (reviewActive && !reviewedClose) { command('close-review'); return; }
+      reviewedClose = false;
       windows.persistPosition();
       windows.hideMain();
       if (!recordingActive()) windows.camera?.hide();

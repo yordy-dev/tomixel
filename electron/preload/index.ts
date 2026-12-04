@@ -10,6 +10,7 @@ const api: DesktopAPI = {
   sources: () => ipcRenderer.invoke('sources'), selectSource: (id, audio) => ipcRenderer.invoke('select-source', id, audio),
   begin: () => ipcRenderer.invoke('begin'), abort: id => ipcRenderer.invoke('abort', id), append: (id, chunk) => ipcRenderer.invoke('append', id, chunk), finish: (id, duration) => ipcRenderer.invoke('finish', id, duration),
   save: (id, title) => ipcRenderer.invoke('save', id, title), discard: id => ipcRenderer.invoke('discard', id), discardRestart: id => ipcRenderer.invoke('discard-restart', id),
+  leaveRecording: (id, title) => ipcRenderer.invoke('leave-recording', id, title), reviewActive: active => ipcRenderer.invoke('review-active', active), closeReviewed: () => ipcRenderer.invoke('close-reviewed'),
   saveEdits: (id, cuts) => ipcRenderer.invoke('save-edits', id, cuts), saveScreenshot: (id, png) => ipcRenderer.invoke('save-screenshot', id, png), copyScreenshot: png => ipcRenderer.invoke('copy-screenshot', png),
   library: () => ipcRenderer.invoke('library'), rename: (id, title) => ipcRenderer.invoke('rename', id, title), remove: id => ipcRenderer.invoke('remove', id), removeMany: ids => ipcRenderer.invoke('remove-many', ids),
   thumbnail: id => ipcRenderer.invoke('thumbnail', id), editorProxy: id => ipcRenderer.invoke('editor-proxy', id), exportMp4: (id, title, cuts, duration) => ipcRenderer.invoke('export-mp4', id, title, cuts, duration),
@@ -23,6 +24,7 @@ const api: DesktopAPI = {
   moveBubble: delta => ipcRenderer.invoke('bubble-move', delta),
   cameraVideoReady: () => ipcRenderer.send('camera-video-ready'), cameraVideoPacket: packet => ipcRenderer.send('camera-video-packet', packet),
   showTeleprompter: () => ipcRenderer.invoke('teleprompter-show'), hideTeleprompter: () => ipcRenderer.invoke('teleprompter-hide'),
+  dragTeleprompter: action => ipcRenderer.invoke('teleprompter-drag', action),
   onCommand: fn => listen('command', fn), onPosition: fn => listen('bubble-position', fn), onBubbleConfig: fn => listen('bubble-config', fn), onCameraVideoReady: fn => listen('camera-video-ready', fn), onCameraVideoPacket: fn => listen('camera-video-packet', fn), onTeleprompterVisibility: fn => listen('teleprompter-visibility', fn),
   onEditorProgress: fn => listen('editor-progress', fn), onNavigate: fn => listen('navigate', fn),
   exitReady: () => ipcRenderer.invoke('exit-ready')

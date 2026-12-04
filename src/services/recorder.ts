@@ -162,6 +162,7 @@ export class RecorderEngine {
             await context.audioWorklet.addModule(gtcrnWorkletPath);
             if (!stillCurrent()) return;
             this.denoiser = new GtcrnWorkletNode(context, { maxChannels: 1, wasmBinary });
+            this.denoiser.channelCount = 1; this.denoiser.channelCountMode = 'explicit';
             source.connect(this.denoiser); voiceInput = this.denoiser; denoiserModel = 'gtcrn';
           } catch (gtcrnError) {
             try {
@@ -170,6 +171,7 @@ export class RecorderEngine {
               await context.audioWorklet.addModule(rnnoiseWorkletPath);
               if (!stillCurrent()) return;
               this.denoiser = new RnnoiseWorkletNode(context, { maxChannels: 1, wasmBinary });
+              this.denoiser.channelCount = 1; this.denoiser.channelCountMode = 'explicit';
               source.connect(this.denoiser); voiceInput = this.denoiser; denoiserModel = 'rnnoise';
               warnings.push(`GTCRN no pudo iniciarse (${mediaError(gtcrnError)}). Se usa RNNoise como respaldo.`);
             } catch (rnnoiseError) {
@@ -186,7 +188,7 @@ export class RecorderEngine {
           const voiceExpanderWorkletPath = new URL('./worklets/voice-expander.js', window.location.href).href;
           await context.audioWorklet.addModule(voiceExpanderWorkletPath);
           if (!stillCurrent()) return;
-          const expander = new AudioWorkletNode(context, 'voice-expander');
+          const expander = new AudioWorkletNode(context, 'voice-expander', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] });
           expander.parameters.get('marginDb')!.value = profile.margin;
           expander.parameters.get('reductionDb')!.value = profile.reduction;
           expander.parameters.get('attackMs')!.value = 12;
@@ -199,7 +201,10 @@ export class RecorderEngine {
         const lowMid = context.createBiquadFilter(); lowMid.type = 'peaking'; lowMid.frequency.value = 240; lowMid.Q.value = .8; lowMid.gain.value = profile.lowMid;
         const presence = context.createBiquadFilter(); presence.type = 'peaking'; presence.frequency.value = 3200; presence.Q.value = .75; presence.gain.value = profile.presence;
         const voiceCompressor = context.createDynamicsCompressor(); voiceCompressor.threshold.value = profile.threshold; voiceCompressor.knee.value = 16; voiceCompressor.ratio.value = profile.ratio; voiceCompressor.attack.value = .01; voiceCompressor.release.value = .2;
-        this.gain = context.createGain(); this.gain.gain.value = s.micGain;
+        // Keep voice mono until the stereo mix duplicates it to both speakers.
+        // Otherwise downstream stereo nodes can ask a one-channel denoiser for
+        // two channels, leaving the unprocessed right channel silent.
+        this.gain = context.createGain(); this.gain.channelCount = 1; this.gain.channelCountMode = 'explicit'; this.gain.gain.value = s.micGain;
         this.analyser = context.createAnalyser(); this.analyser.fftSize = 2048;
         conditionedInput.connect(highPass); highPass.connect(lowMid); lowMid.connect(presence); presence.connect(voiceCompressor); voiceCompressor.connect(this.gain); this.gain.connect(this.analyser);
         this.nodes.push(source, ...(this.denoiser ? [this.denoiser] : []), highPass, lowMid, presence, voiceCompressor, this.gain, this.analyser);
@@ -383,7 +388,6 @@ export class RecorderEngine {
       if (!mime) throw new Error('Ningún códec WebM compatible está disponible.');
       const dimensions = output.getVideoTracks()[0]?.getSettings();
       const width = dimensions?.width || master.width, height = dimensions?.height || master.height;
-      this.recorder = new MediaRecorder(output, { mimeType: mime, videoBitsPerSecond: recordingBitrate(width, height, this.settings.screenFps, this.settings.quality), audioBitsPerSecond: 192000 });
       this.update({ phase: 'countdown', countdown: this.settings.countdown }); await this.publish();
       this.countdownSkipped = false;
       for (let n = this.settings.countdown; n > 0; n--) {
@@ -392,6 +396,17 @@ export class RecorderEngine {
         if (token !== this.runToken) return;
         if (this.countdownSkipped) break;
       }
+      // Hide and resize the countdown before accepting any recorded frame.
+      // Screen capture may still have queued frames from before the change.
+      await window.desktop.stageLayout('controller');
+      await this.compositor?.prepareRecording();
+      if (token !== this.runToken || !this.compositor) return;
+      output.getVideoTracks().forEach(track => output.removeTrack(track));
+      const recordingTrack = this.compositor.stream.getVideoTracks()[0];
+      recordingTrack.contentHint = outputFps >= 50 ? 'motion' : 'detail';
+      output.addTrack(recordingTrack);
+      this.update({ previewStream: this.compositor.stream });
+      this.recorder = new MediaRecorder(output, { mimeType: mime, videoBitsPerSecond: recordingBitrate(width, height, this.settings.screenFps, this.settings.quality), audioBitsPerSecond: 192000 });
       const id = await window.desktop.begin(); pendingId = id;
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
       this.queue = Promise.resolve(); this.pendingBytes = 0; this.writeError = '';
@@ -414,10 +429,7 @@ export class RecorderEngine {
           this.release(); await window.desktop.bubble(false);
           try {
             await this.queue;
-            let recording = await window.desktop.finish(id, elapsed);
-            if (this.settings.autoSave && !this.writeError) {
-              try { recording = await window.desktop.save(id, recording.title); } catch (e) { this.report(e); }
-            }
+            const recording = await window.desktop.finish(id, elapsed);
             this.requestedZoom = 100;
             this.update({ phase: 'finished', elapsed, ready: false, cameraStream: null, previewStream: null, mic: false, camera: false, level: 0, zoom: 100 });
             this.onFinished?.(recording); await this.publish(); resolve(recording);
@@ -432,6 +444,7 @@ export class RecorderEngine {
       if (this.camStream) await window.desktop.bubble(true);
     } catch (e) {
       if (pendingId) await window.desktop.abort(pendingId).catch(() => {});
+      if (token !== this.runToken) return;
       this.release(); this.report(e); this.requestedZoom = 100;
       await transitionWindow('home', () => this.update({ phase: 'idle', ready: false, cameraStream: null, previewStream: null, mic: false, camera: false, zoom: 100 }));
       await this.publish();

@@ -1,6 +1,7 @@
 import type { CaptureArea, CursorState, Settings } from '../../shared/types';
 import { deliverySize, masterSize, sharpZoomLimit } from './media-quality';
 import type { CameraEffectsProcessor } from './camera-effects';
+import { CameraFramePainter, darkCameraFrame, type FrameContext } from './camera-frame';
 export { deliverySize, masterSize, sharpZoomLimit } from './media-quality';
 
 type DrawableVideo = HTMLVideoElement | HTMLImageElement;
@@ -10,7 +11,7 @@ type FrameVideo = HTMLVideoElement & {
 };
 type ManualCanvasTrack = CanvasCaptureMediaStreamTrack & { requestFrame?: () => void };
 
-export function cover(ctx: CanvasRenderingContext2D, video: DrawableVideo, x: number, y: number, width: number, height: number) {
+export function cover(ctx: FrameContext, video: DrawableVideo, x: number, y: number, width: number, height: number) {
   const vw = video instanceof HTMLVideoElement ? video.videoWidth : video.naturalWidth;
   const vh = video instanceof HTMLVideoElement ? video.videoHeight : video.naturalHeight;
   if (!vw || !vh || (video instanceof HTMLVideoElement && video.readyState < 2)) return;
@@ -25,6 +26,7 @@ export async function playable(stream: MediaStream) {
 }
 
 export class Compositor {
+  private framePainter = new CameraFramePainter();
   canvas = document.createElement('canvas');
   stream: MediaStream;
   cameraVisible = true;
@@ -92,6 +94,38 @@ export class Compositor {
   get deliveryResolution() { return deliverySize(this.canvas.width, this.canvas.height, this.settings.captureResolution); }
   get droppedFrames() { return this.missedFrameCount; }
   resetFrameHealth() { this.missedFrameCount = 0; this.lastCapturedAt = performance.now(); }
+  async prepareRecording() {
+    const video = this.frameDriver;
+    if (!video?.requestVideoFrameCallback) throw new Error('No se puede sincronizar el inicio de la captura.');
+    // A native window change can leave an older desktop frame queued. Wait
+    // for fresh source frames, then replace the canvas before recording it.
+    await new Promise<void>((resolve, reject) => {
+      const after = performance.now(); let frames = 0, callback = 0;
+      const finish = (error?: Error) => {
+        clearTimeout(timeout); video.cancelVideoFrameCallback?.(callback);
+        video.removeEventListener('emptied', canceled);
+        if (error) { reject(error); return; }
+        try {
+          this.draw(performance.now(), false);
+          // The preview track existed throughout the countdown. Do not let
+          // its cached first frame become the recording's frame at time zero.
+          this.stream.getTracks().forEach(track => track.stop());
+          this.stream = this.canvas.captureStream(0);
+          this.captureTrack = this.stream.getVideoTracks()[0] as ManualCanvasTrack;
+          this.captureTrack.requestFrame?.();
+          resolve();
+        } catch (reason) { reject(reason); }
+      };
+      const canceled = () => finish(new Error('Captura cancelada.'));
+      const timeout = window.setTimeout(() => finish(new Error('La pantalla no entregó un fotograma nuevo. Vuelve a iniciar la grabación.')), 5000);
+      const fresh: VideoFrameRequestCallback = (_, metadata) => {
+        if ((metadata.captureTime ?? metadata.presentationTime) >= after && ++frames >= 2) finish();
+        else callback = video.requestVideoFrameCallback!(fresh);
+      };
+      video.addEventListener('emptied', canceled, { once: true });
+      callback = video.requestVideoFrameCallback(fresh);
+    });
+  }
   get sharpZoom() {
     const output = this.deliveryResolution;
     return sharpZoomLimit(this.sourcePixels.width, this.sourcePixels.height, output.width, output.height);
@@ -184,7 +218,7 @@ export class Compositor {
     ctx.restore();
   }
 
-  private drawCameraSubject(ctx: CanvasRenderingContext2D, subject: DrawableVideo, x: number, y: number, width: number, height: number) {
+  private drawCameraSubject(ctx: FrameContext, subject: DrawableVideo, x: number, y: number, width: number, height: number) {
     if (subject === this.camera && this.cameraEffects && this.camera) {
       this.cameraEffects.drawTo(ctx, this.camera, this.camera.videoWidth, this.camera.videoHeight, x, y, width, height, 'recording');
     } else cover(ctx, subject, x, y, width, height);
@@ -218,8 +252,7 @@ export class Compositor {
         const margin = height * .025;
         const pos = this.position || { x: +!!this.settings.position.endsWith('right'), y: +!!this.settings.position.startsWith('bottom') };
         const x = margin + pos.x * (width - size - margin * 2), y = margin + pos.y * (height - size - margin * 2);
-        ctx.save(); ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.clip(); this.drawCameraSubject(ctx, subject, x, y, size, size); ctx.restore();
-        ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2, 0, Math.PI * 2); ctx.lineWidth = Math.max(2, height / 360); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.stroke();
+        this.framePainter.draw(ctx, this.settings.cameraFrame, { x, y, size }, Date.now(), (context, rect) => this.drawCameraSubject(context, subject, rect.x, rect.y, rect.size, rect.size), darkCameraFrame(this.settings.theme));
       }
     }
     if (emit) this.captureTrack.requestFrame?.();

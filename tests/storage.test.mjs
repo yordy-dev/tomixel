@@ -74,6 +74,21 @@ test('Recycle-bin failure restores both the file and its library entry', async (
   const original = store.getPath(id); await assert.rejects(store.trash(id, async () => { throw new Error('Recycle Bin unavailable'); }));
   assert.equal(store.list().length, 1); assert.deepEqual([...await fs.readFile(original)], [7, 8, 9]);
 });
+test('Explicitly discarding a temporary take deletes it without deleting saved drafts', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'tomixel-discard-'));
+  try {
+    const store = new RecordingStore(root); await store.init();
+    const take = async () => { const id = await store.begin(); await store.append(id, Uint8Array.from([1, 2, 3]).buffer); await store.finish(id, 1); return id; };
+    const temporary = await take(), saved = await take(); await store.save(saved, 'Borrador');
+    const original = store.getPath(temporary), draft = store.getPath(saved);
+    await assert.rejects(store.discardTemporary(saved), /borrador/i);
+    await store.discardTemporary(temporary);
+    await assert.rejects(fs.stat(original)); assert.equal((await fs.stat(draft)).size, 3);
+    const reopened = new RecordingStore(root); await reopened.init();
+    assert.deepEqual(reopened.list().map(r => r.id), [saved]);
+    assert.deepEqual(await fs.readdir(path.join(root, '.pending')), []);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
 test('Interrupted deletion tombstone is restored and recovered on startup', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'local-recorder-tombstone-'));
   const store = new RecordingStore(root); await store.init(); const id = await store.begin(); await store.append(id, Uint8Array.from([4, 5, 6]).buffer); const recording = await store.finish(id, 1);

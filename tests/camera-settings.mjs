@@ -1,0 +1,108 @@
+import { _electron as electron } from 'playwright';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const output = path.resolve(`test-results/camera-settings-${Date.now()}`), profile = path.join(output, 'profile');
+await fs.mkdir(profile, { recursive: true });
+await fs.writeFile(path.join(profile, 'settings.json'), JSON.stringify({ schemaVersion: 11, settings: { cameraEnabled: false, micEnabled: false, cameraAutoLight: false, cameraBrightness: 0, cameraContrast: 0, cameraTemperature: 0, cameraSaturation: 0, cameraBackground: 'none' } }));
+const env = { ...process.env, LOCAL_RECORDER_TEST_DIR: profile, LOCAL_RECORDER_PACKAGED_TEST: '1' }; delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({ args: ['.'], env, chromiumSandbox: true });
+const cameraWindow = () => app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel Camera'); return w ? { id: w.id, visible: w.isVisible(), bounds: w.getBounds() } : null; });
+try {
+  const page = await app.firstWindow(); page.setDefaultTimeout(20000);
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await page.addInitScript(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    window.__cameraRequests = 0;
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      if (!constraints.video) return original(constraints);
+      window.__cameraRequests++;
+      const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = 180;
+      const paint = () => { const ctx = canvas.getContext('2d'); ctx.fillStyle = 'rgb(64,96,128)'; ctx.fillRect(0, 0, 320, 180); };
+      paint(); const timer = setInterval(paint, 33), stream = canvas.captureStream(30);
+      for (const track of stream.getTracks()) { const stop = track.stop.bind(track); track.stop = () => { clearInterval(timer); stop(); }; }
+      return stream;
+    };
+  });
+  await page.reload(); await page.getByRole('button', { name: 'Ajustes', exact: true }).waitFor();
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, cameraEnabled: true }); });
+  let bubble;
+  for (let i = 0; i < 80; i++) { bubble = app.windows().find(w => w.url().endsWith('#bubble')); if (bubble) break; await page.waitForTimeout(100); }
+  assert.ok(bubble, 'La cámara debe abrirse en Inicio.');
+  await bubble.locator('[data-camera-video-state="playing"]').waitFor();
+  const initial = await cameraWindow(), requests = await page.evaluate(() => window.__cameraRequests);
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await page.getByRole('heading', { name: 'Audio', exact: true }).waitFor();
+  const inSettings = await cameraWindow();
+  assert.equal(inSettings?.visible, true, 'La burbuja debe seguir visible al entrar a Ajustes.');
+  assert.equal(inSettings.id, initial.id, 'Debe mantenerse la misma ventana de cámara.');
+  assert.deepEqual(inSettings.bounds, initial.bounds, 'Entrar a Ajustes no debe mover ni redimensionar la burbuja.');
+  assert.equal(await page.evaluate(() => window.__cameraRequests), requests, 'Entrar a Ajustes no debe volver a pedir la cámara.');
+  console.log('PASS Misma burbuja y cámara activa al entrar en Ajustes.');
+  await page.getByRole('button', { name: 'Cámara', exact: true }).click();
+  await page.getByRole('heading', { name: 'Cámara', exact: true }).waitFor();
+  assert.equal(await page.evaluate(async () => (await window.desktop.config()).settings.cameraFrame), 'normal', 'Los perfiles anteriores deben conservar el marco Normal.');
+  assert.equal(await page.getByRole('group', { name: 'Marcos de cámara', exact: true }).count(), 1, 'Ajustes debe ofrecer el selector desplazable de marcos.');
+  const frameRequests = await page.evaluate(() => window.__cameraRequests);
+  for (const [name, id] of [['Normal', 'normal'], ['Fader H', 'feather'], ['Floating', 'floating'], ['Liquid Glass', 'glass'], ['Trazo', 'trazo'], ['Pulso', 'pulse'], ['Bubble', 'bubble'], ['Water Wave', 'water']]) {
+    await page.getByRole('button', { name: `Marco ${name}`, exact: true }).click();
+    await page.waitForFunction(id => document.querySelector(`[data-camera-frame="${id}"] [aria-pressed="true"]`) || document.querySelector(`.camera-frame-choice[data-frame="${id}"][aria-pressed="true"]`), id);
+    await bubble.locator(`[data-camera-frame="${id}"]`).waitFor();
+    assert.equal((await cameraWindow()).id, initial.id);
+  }
+  assert.equal(await page.evaluate(() => window.__cameraRequests), frameRequests, 'Elegir marcos no debe volver a capturar la cámara.');
+  const persisted = JSON.parse(await fs.readFile(path.join(profile, 'settings.json'), 'utf8'));
+  assert.equal(persisted.settings.cameraFrame, 'water');
+  await page.getByRole('button', { name: 'Marcos anteriores', exact: true }).click();
+  await page.waitForTimeout(250);
+  const track = page.getByRole('group', { name: 'Marcos de cámara', exact: true });
+  assert.ok(await track.evaluate(el => el.scrollWidth > el.clientWidth), 'La fila debe poder desplazarse.');
+  const left = await track.evaluate(el => el.scrollLeft);
+  await page.getByRole('button', { name: 'Más marcos', exact: true }).click();
+  await page.waitForTimeout(300); assert.ok(await track.evaluate(el => el.scrollLeft) > left);
+  await track.evaluate(el => { el.scrollLeft = 0; });
+  const bounds = await track.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width - 25, bounds.y + 60);
+  await page.mouse.down(); await page.mouse.move(bounds.x + 35, bounds.y + 60, { steps: 12 }); await page.mouse.up();
+  assert.ok(await track.evaluate(el => el.scrollLeft) > 100, 'Arrastrar debe recorrer la fila.');
+  assert.equal(await page.evaluate(async () => (await window.desktop.config()).settings.cameraFrame), 'water', 'Arrastrar no debe seleccionar otra tarjeta.');
+  console.log('PASS Ocho marcos, selección en vivo, persistencia y desplazamiento sin reabrir cámara.');
+  const pixel = () => bubble.locator('.bubble-visual canvas').evaluate(canvas => [...canvas.getContext('2d').getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data].slice(0, 3));
+  const before = await pixel();
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, cameraBrightness: 40 }); });
+  await bubble.waitForFunction(before => { const c = document.querySelector('.bubble-visual canvas'); if (!c) return false; const p = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data; return p[1] > before[1] + 20; }, before);
+  assert.equal((await cameraWindow()).id, initial.id, 'Activar un efecto debe conservar la ventana de la burbuja.');
+  const after = await pixel();
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).waitFor();
+  assert.equal((await cameraWindow()).id, initial.id);
+  const afterEffectsRequests = await page.evaluate(() => window.__cameraRequests);
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await page.getByRole('button', { name: 'Grabación', exact: true }).click();
+  assert.equal((await cameraWindow()).visible, true);
+  await page.getByRole('button', { name: 'Volver', exact: true }).click();
+  assert.equal(await page.evaluate(() => window.__cameraRequests), afterEffectsRequests, 'Volver a Inicio y abrir otro apartado no debe reiniciar la cámara.');
+  console.log('PASS Cambios de brillo visibles en la burbuja y navegación sin reiniciar cámara.', { before, after });
+  const image = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 128; const ctx = c.getContext('2d'); ctx.fillStyle = '#e6873c'; ctx.fillRect(0, 0, 128, 128); return c.toDataURL(); });
+  await page.evaluate(async image => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, theme: 'dark', cameraView: 'image', cameraImage: image, cameraFrame: 'bubble' }); }, image);
+  await bubble.getByLabel('Imagen de cámara elegida').waitFor();
+  await bubble.waitForFunction(() => { const c = document.querySelector('.bubble-visual canvas'); return c?.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data[0] > 200; });
+  const darkConfig = await page.evaluate(() => window.desktop.config());
+  assert.equal(darkConfig.settings.cameraFrame, 'bubble');
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, cameraView: 'fullscreen' }); });
+  await bubble.locator('.fullscreen-camera').waitFor();
+  await bubble.waitForFunction(() => { const c = document.querySelector('.bubble-visual canvas'); return c?.getContext('2d').getImageData(2, 2, 1, 1).data[3] === 255; });
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, cameraView: 'bubble', size: 'medium', theme: 'light' }); });
+  await bubble.locator('.fullscreen-camera').waitFor({ state: 'detached' });
+  await bubble.locator('[data-camera-video-state="playing"]').waitFor();
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, size: 'small' }); });
+  assert.equal((await cameraWindow()).id, initial.id);
+  assert.equal((await cameraWindow()).bounds.width, initial.bounds.width);
+  console.log('PASS Imagen con marco, tema oscuro, pantalla completa rectangular y regreso a cámara pequeña.');
+  const closing = bubble.waitForEvent('close');
+  await page.evaluate(async () => { const c = await window.desktop.config(); await window.desktop.setSettings({ ...c.settings, cameraEnabled: false }); });
+  await closing; assert.equal(await cameraWindow(), null);
+  assert.deepEqual(errors, []);
+  console.log('PASS Desactivar la cámara sigue cerrando la burbuja.');
+} finally { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await app.close().catch(() => {}); }

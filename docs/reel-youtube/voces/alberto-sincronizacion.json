@@ -1,0 +1,37 @@
+[
+  {
+    "from": 0,
+    "to": 3.9,
+    "at": 0.4,
+    "speed": 1,
+    "text": "Tu próxima idea merece verse. Conoce Tomixel."
+  },
+  {
+    "from": 3.9,
+    "to": 8.34,
+    "at": 5.35,
+    "speed": 1,
+    "text": "Graba tu pantalla, tu cámara y tu voz desde una sola aplicación."
+  },
+  {
+    "from": 8.34,
+    "to": 11.8,
+    "at": 11.35,
+    "speed": 1,
+    "text": "Sigue tu guion con el teleprompter, sin que aparezca en tu video."
+  },
+  {
+    "from": 11.8,
+    "to": 16.38,
+    "at": 17.35,
+    "speed": 1,
+    "text": "Recorta lo que sobra y exporta en MP4, listo para compartir."
+  },
+  {
+    "from": 16.38,
+    "to": 22.6,
+    "at": 24.05,
+    "speed": 1.1,
+    "text": "Sin cuentas, sin subir tus grabaciones a la nube. Tomixel: tu espacio, tu grabación."
+  }
+]
