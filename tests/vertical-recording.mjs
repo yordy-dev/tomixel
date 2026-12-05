@@ -7,7 +7,8 @@ import ffmpeg from 'ffmpeg-static';
 const output=path.resolve(`test-results/vertical-recording-${Date.now()}`),profile=path.join(output,'profile');await fs.mkdir(profile,{recursive:true});
 await fs.writeFile(path.join(profile,'settings.json'),JSON.stringify({schemaVersion:12,settings:{onboardingVersion:5,cameraEnabled:true,micEnabled:true,systemAudio:false,countdown:0,screenFps:30,cameraFps:30,cameraResolution:1080,noiseSuppression:false,neuralNoiseSuppression:false,echoCancellation:false,cameraBackground:'none',autoSave:false}}));
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;
-const app=await electron.launch({args:['.','--autoplay-policy=no-user-gesture-required'],env,chromiumSandbox:true});
+const target=process.env.TOMIXEL_EXECUTABLE?{executablePath:path.resolve(process.env.TOMIXEL_EXECUTABLE),args:['--autoplay-policy=no-user-gesture-required']}:{args:['.','--autoplay-policy=no-user-gesture-required']};
+const app=await electron.launch({...target,env,chromiumSandbox:true});
 try{
  const page=await app.firstWindow();page.setDefaultTimeout(45000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{
