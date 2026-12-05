@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
-import { frameNames, frameSegments, type FrameRange } from '../../shared/reframe';
+import { activeFraming,withFraming,frameNames, frameSegments, type FrameRange } from '../../shared/reframe';
 import { FramingSelection, type FrameSelection, type FramingContext } from '../services/framing-selection';
 import { ModeChoices } from './FormatEditor';
 
@@ -23,7 +23,7 @@ function ExactTimes({selection,frame,total,controller}:{selection:FrameSelection
   return <details><summary>Precisar tiempos</summary><div className="framing-times">{(['start','end'] as const).map(edge=><label key={edge}>{edge==='start'?'Inicio (s)':'Final (s)'}<input key={`${edge}-${selection[edge]}`} type="number" min={edge==='start'?0:selection.start+frame} max={edge==='start'?selection.end-frame:total} step={frame} defaultValue={Number(selection[edge].toFixed(3))} onBlur={e=>finishTimeInput(e,edge,selection,controller)} onKeyDown={e=>timeInputKey(e,selection[edge])} /></label>)}</div></details>;
 }
 function SelectionMenu({selection,props,controller}:{selection:FrameSelection;props:FramingContext;controller:FramingSelection}) {
-  function remove() { props.change({...props.value,ranges:props.value.ranges.filter(r=>r.id!==selection.id)});controller.clear(); }
+  function remove() { props.change(withFraming(props.value,{ranges:activeFraming(props.value).ranges.filter(r=>r.id!==selection.id)}));controller.clear(); }
   return <div className="framing-context"><div><strong>{clock(selection.start)} – {clock(selection.end)}</strong><button className="icon-button" aria-label="Cerrar selección de encuadre" onClick={()=>controller.clear()}><X size={15}/></button></div><ModeChoices active={selection.mode} disabled={props.disabled} tracking={props.cursor.length>0} choose={mode=>controller.apply(mode)} />{selection.id&&<button className="text-button" disabled={props.disabled} onClick={remove}>Quitar</button>}<ExactTimes selection={selection} frame={props.frame} total={props.total} controller={controller}/></div>;
 }
 export function FramingTimeline(props: FramingContext & {undo:()=>void;canUndo:boolean;videoSelected:boolean}) {

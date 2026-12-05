@@ -21,6 +21,9 @@ try {
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).click();
   await page.getByRole('button', { name: 'Reproducir Vista de prueba', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.final-video')?.readyState >= 2);
+  await page.getByRole('button', { name: 'Formato', exact: true }).click();
+  for (const name of ['Vertical 9:16', 'Retrato 4:5', 'Cuadrado 1:1']) assert.equal(await page.getByRole('button', { name, exact: true }).isDisabled(), true, 'Una toma mezclada no debe inventar fuentes independientes.');
+  await page.getByRole('button', { name: 'Cerrar formato', exact: true }).click();
   assert.equal(await page.locator('.preview-topbar').count(), 1, 'Nombre y acciones deben estar juntos encima del video.');
   assert.equal(await page.locator('.preview-details').count(), 0, 'No debe repetirse el panel de datos debajo de la línea de tiempo.');
   const player = page.locator('.final-video');

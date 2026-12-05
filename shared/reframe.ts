@@ -1,8 +1,11 @@
+import { normalizeBackground, normalizeHorizontal, normalizePosition, presetBackground, presentationLayout, type Background, type CameraPosition, type HorizontalLayout, type PresentationOutput, type PresentationSpec } from './presentation';
 export type FrameMode = 'fixed' | 'follow' | 'fit';
 export interface Point { x: number; y: number }
 export interface CursorSample extends Point { time: number }
 export interface FrameRange { id: string; start: number; end: number; mode: FrameMode; center: Point }
-export interface EditorFormat { output: 'original' | 'vertical'; cameraShare: 30 | 50; base: FrameMode; ranges: FrameRange[] }
+export interface FramingProfile { base: FrameMode; ranges: FrameRange[] }
+export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background }
+export interface EditorFormat extends FramingProfile { output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background }
 export interface ReframeSources {
   version: 1; duration: number; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
@@ -17,7 +20,7 @@ const bounded = (v: unknown, low: number, high: number): v is number => finite(v
 function validPoint(p: Point) { return p && bounded(p.x,0,1) && bounded(p.y,0,1); }
 function validTimes(start: unknown, end: unknown, duration: number): boolean { return bounded(start,0,duration-.001) && bounded(end,0,duration+.001) && Math.min(end,duration)-start>=.001; }
 // Accept 35 only to migrate existing drafts to the replacement 50/50 layout.
-function validFormatHeader(v: EditorFormat) { return v && ['original','vertical'].includes(v.output) && [30,35,50].includes(v.cameraShare) && mode(v.base) && Array.isArray(v.ranges) && v.ranges.length<=100; }
+function validFormatHeader(v: EditorFormat) { return v && ['original','horizontal','vertical','portrait','square'].includes(v.output) && [30,35,40,50].includes(v.cameraShare) && mode(v.base) && Array.isArray(v.ranges) && v.ranges.length<=100; }
 function parseFrameRange(r: FrameRange, duration: number): FrameRange {
   if (!r || typeof r.id !== 'string' || !/^[\w-]{1,80}$/.test(r.id) || !validTimes(r.start,r.end,duration) || !mode(r.mode) || !validPoint(r.center)) throw new Error('El tramo de encuadre no es válido.');
   return { id:r.id,start:r.start,end:Math.min(duration,r.end),mode:r.mode,center:{x:r.center.x,y:r.center.y} };
@@ -31,26 +34,47 @@ export function normalizeFormat(input: unknown, duration: number): EditorFormat 
   const value = input as EditorFormat;
   if (!validFormatHeader(value)) throw new Error('El formato de edición no es válido.');
   const ranges=value.ranges.map(r=>parseFrameRange(r,duration)).sort((a,b)=>a.start-b.start);validateOrdering(ranges);
-  return { output: value.output, cameraShare: value.cameraShare === 30 ? 30 : 50, base: value.base, ranges };
+  const result:EditorFormat={output:value.output,cameraShare:value.cameraShare===30||value.cameraShare===40?value.cameraShare:50,base:value.base,ranges};
+  if(value.horizontal!==undefined||value.output==='horizontal')result.horizontal=normalizeHorizontal(value.horizontal);
+  for(const output of ['portrait','square'] as const)if(value[output]!==undefined||value.output===output)result[output]=normalizeCompact(value[output],output,duration);
+  if(value.verticalBackground!==undefined)result.verticalBackground=normalizeBackground(value.verticalBackground);
+  return result;
 }
+export function compactFormat(edit:EditorFormat,output:'portrait'|'square'):CompactFormat { return edit[output]||{base:'fit',ranges:[],composition:'split',position:'bottom-left',background:presetBackground(output==='portrait'?'tiza':'plata')}; }
+function normalizeCompact(input:unknown,output:'portrait'|'square',duration:number):CompactFormat {
+  if(input===undefined)return compactFormat(defaultFormat(),output);const c=input as CompactFormat;
+  if(!c||!mode(c.base)||!Array.isArray(c.ranges)||c.ranges.length>100||!['split','bubble'].includes(c.composition))throw new Error('La composición no es válida.');
+  const ranges=c.ranges.map(r=>parseFrameRange(r,duration)).sort((a,b)=>a.start-b.start);validateOrdering(ranges);
+  return {base:c.base,ranges,composition:c.composition,position:normalizePosition(c.position),background:normalizeBackground(c.background)};
+}
+export function activeFraming(edit:EditorFormat):FramingProfile { return edit.output==='portrait'||edit.output==='square'?compactFormat(edit,edit.output):edit; }
+export function withFraming(edit:EditorFormat,patch:Partial<FramingProfile>):EditorFormat {
+  return edit.output==='portrait'||edit.output==='square'?{...edit,[edit.output]:{...compactFormat(edit,edit.output),...patch}}:{...edit,...patch};
+}
+export function presentationSpec(edit:EditorFormat):PresentationSpec {
+  const c=edit.output==='portrait'||edit.output==='square'?compactFormat(edit,edit.output):undefined;
+  return {output:edit.output,cameraShare:edit.cameraShare,horizontal:edit.horizontal,composition:c?.composition,position:c?.position,background:c?.background||edit.verticalBackground};
+}
+export const formatLayout=(edit:EditorFormat,width:number)=>presentationLayout(presentationSpec(edit),width);
+export const usesComposition=(edit:EditorFormat)=>edit.output!=='original';
 export function assignFrameRange(edit: EditorFormat, next: FrameRange, removeId?: string): EditorFormat {
-  const ranges: FrameRange[] = [];
-  const usedIds = new Set([...edit.ranges.map(r => r.id), next.id]);
+  const ranges: FrameRange[] = [],profile=activeFraming(edit);
+  const usedIds = new Set([...profile.ranges.map(r => r.id), next.id]);
   let suffix = 0;
   const tailId = () => { let id: string; do { id = `${next.id.slice(0,60)}-tail-${suffix++}`; } while (usedIds.has(id)); usedIds.add(id); return id; };
-  for (const old of edit.ranges) {
+  for (const old of profile.ranges) {
     if (old.id === removeId) continue;
     if (old.end <= next.start || old.start >= next.end) { ranges.push(old); continue; }
     if (old.start < next.start) ranges.push({ ...old, end: next.start });
     if (old.end > next.end) ranges.push({ ...old, start: next.end, id: old.start < next.start ? tailId() : old.id });
   }
   ranges.push(next);
-  return { ...edit, ranges: ranges.sort((a, b) => a.start - b.start) };
+  return withFraming(edit,{ranges:ranges.sort((a,b)=>a.start-b.start)});
 }
 export function frameSegments(edit: EditorFormat, duration: number): FrameRange[] {
-  const result: FrameRange[] = []; let start = 0;
-  const base = (end: number): FrameRange => ({ id: `base-${start}`, start, end, mode: edit.base, center: { x: .5, y: .5 } });
-  for (const r of edit.ranges) { if (r.start > start) result.push(base(r.start)); result.push(r); start = r.end; }
+  const result: FrameRange[] = [],profile=activeFraming(edit); let start = 0;
+  const base = (end: number): FrameRange => ({ id: `base-${start}`, start, end, mode: profile.base, center: { x: .5, y: .5 } });
+  for (const r of profile.ranges) { if (r.start > start) result.push(base(r.start)); result.push(r); start = r.end; }
   if (start < duration) result.push(base(duration));
   return result;
 }

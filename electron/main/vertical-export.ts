@@ -1,17 +1,17 @@
-import { fillRect, frameSegments, framingAt, verticalSize, type EditorFormat, type ReframeSources } from '../../shared/reframe';
+import { fillRect, formatLayout,frameSegments, framingAt, verticalSize, type EditorFormat, type ReframeSources } from '../../shared/reframe';
 import type { CutRange } from '../../shared/types';
 
 const number = (v: number) => Number(v.toFixed(6)).toString();
 export function cropCommands(meta: ReframeSources, edit: EditorFormat, outputWidth: number) {
-  const size = verticalSize(outputWidth,edit.cameraShare), sw = Math.round(meta.screen.width*meta.crop.width), sh = Math.round(meta.screen.height*meta.crop.height);
-  const rect = fillRect(sw,sh,size.width,size.screenHeight,{x:.5,y:.5}), times = new Set([0,meta.duration]);
+  const size = formatLayout(edit,outputWidth).screen, sw = Math.round(meta.screen.width*meta.crop.width), sh = Math.round(meta.screen.height*meta.crop.height);
+  const rect = fillRect(sw,sh,size.width,size.height,{x:.5,y:.5}), times = new Set([0,meta.duration]);
   meta.cursor.forEach(p => times.add(Math.min(meta.duration,p.time)));
   frameSegments(edit,meta.duration).forEach(r => { times.add(r.start); times.add(r.end); for(let i=1;i<=11;i++) times.add(Math.min(r.end,r.start+.35*i/11)); });
   const sorted = [...times].sort((a,b)=>a-b), lines: string[] = [];
   let stationary = false, previousFit = -1;
   for(let i=0;i<sorted.length-1;i++) {
     const start=sorted[i],end=sorted[i+1];if(end-start<.000001)continue;
-    const a=framingAt(edit,meta.cursor,start,meta.duration),b=framingAt(edit,meta.cursor,end,meta.duration);
+    const a=exportFramingAt(edit,meta,start),b=exportFramingAt(edit,meta,end);
     const dx=(b.x-a.x)*sw/(end-start),dy=(b.y-a.y)*sh/(end-start),still=Math.abs(dx)+Math.abs(dy)<.000001;
     if(still&&stationary&&Math.abs(a.fit-previousFit)<.000001)continue;
     const x=`${number(a.x*sw-rect.width/2)}+(${number(dx)})*(t-${number(start)})`,y=`${number(a.y*sh-rect.height/2)}+(${number(dy)})*(t-${number(start)})`;
@@ -31,9 +31,10 @@ export function verticalGraph(meta: ReframeSources, edit: EditorFormat, width: n
     `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${size.width}:${size.cameraHeight}:force_original_aspect_ratio=increase,crop=${size.width}:${size.cameraHeight},setsar=1[camera]`,
     '[camera][screen]vstack=shortest=1[vertical]'
   ];
-  return trimVertical(filters,segments,audio,audioFilter);
+  return trimComposition(filters,segments,audio,audioFilter);
 }
-function trimVertical(filters: string[],segments: CutRange[],audio: boolean,audioFilter: string) {
+export function exportFramingAt(edit:EditorFormat,meta:ReframeSources,time:number) { return edit.output==='horizontal'?{x:.5,y:.5,fit:1}:framingAt(edit,meta.cursor,time,meta.duration); }
+export function trimComposition(filters: string[],segments: CutRange[],audio: boolean,audioFilter: string) {
   const count=segments.length;
   if(count===1)filters.push('[vertical]null[vin0]');else filters.push(`[vertical]split=${count}${segments.map((_,i)=>`[vin${i}]`).join('')}`);
   for(const [i,s] of segments.entries()){

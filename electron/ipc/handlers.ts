@@ -263,12 +263,12 @@ export function registerIPC() {
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     return prepareEditorProxy(storage, recording, (percent, stage) => windows.main.webContents.send('editor-progress', { id, percent, stage }));
   }, true);
-  handle('export-mp4', async (id, title, cuts, duration, format) => {
+  handle('export-mp4', async (id, title, cuts, duration, format, assets) => {
     const recording = storage.list().find(r => r.id === id); if (!recording) throw new Error('Grabación no encontrada.');
     if (exports.has(id)) throw new Error('Ya hay una exportación en curso.');
     const controller = new AbortController(); exports.set(id, controller);
     try {
-      return await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal, format);
+      return await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal, format,assets);
     } finally { exports.delete(id); }
   }, true);
   handle('cancel-export', id => { const controller = exports.get(id); if (!controller) return false; controller.abort(); return true; });

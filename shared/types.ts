@@ -69,6 +69,7 @@ export interface EditorMedia { url: string; fps: number; waveform: string | null
 export interface CameraVideoPacket { data: ArrayBuffer; type: 'key' | 'delta'; timestamp: number; duration?: number; width: number; height: number; capturedAt: number }
 export type CameraEffectPerformance = 'off' | 'loading' | 'optimal' | 'limited' | 'unavailable';
 export interface Config { settings: Settings; root: string; systemAudioSupported: boolean; shortcutErrors: string[]; recovered: number; firstRun: boolean; version: string }
+export interface PresentationAssets { width:number; height:number; base:ArrayBuffer; decoration:ArrayBuffer; screenMask:ArrayBuffer; cameraMask:ArrayBuffer }
 export interface DesktopAPI {
   config(): Promise<Config>; setSettings(s: Settings): Promise<Config>; chooseFolder(): Promise<string | null>;
   validateShortcuts(s: Settings['shortcuts']): Promise<{ valid: boolean; errors: string[] }>;
@@ -82,7 +83,7 @@ export interface DesktopAPI {
   discardRestart(id: string): Promise<boolean>;
   saveEdits(id: string, cuts: CutRange[]): Promise<Recording>; saveScreenshot(id: string, png: ArrayBuffer): Promise<string | null>; copyScreenshot(png: ArrayBuffer): Promise<boolean>;
   library(): Promise<Recording[]>; rename(id: string, title: string): Promise<Recording>; remove(id: string): Promise<boolean>; removeMany(ids: string[]): Promise<number>;
-  thumbnail(id: string): Promise<string | null>; editorProxy(id: string): Promise<EditorMedia>; exportMp4(id: string, title: string, cuts: CutRange[], duration: number, format?: EditorFormat): Promise<string | null>;
+  thumbnail(id: string): Promise<string | null>; editorProxy(id: string): Promise<EditorMedia>; exportMp4(id: string, title: string, cuts: CutRange[], duration: number, format?: EditorFormat, assets?:PresentationAssets): Promise<string | null>;
   cancelExport(id: string): Promise<boolean>; clearEditorCache(): Promise<number>;
   cursor(displayId: string): Promise<CursorState>; storageStats(): Promise<StorageStats>;
   openFolder(id?: string): Promise<void>; status(s: Status): Promise<void>; layout(page: string): Promise<void>;

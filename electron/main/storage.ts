@@ -18,6 +18,7 @@ export class RecordingStore {
   private entries: Recording[] = [];
   private active = new Map<string, fs.FileHandle>();
   private headers = new Map<string, { offset: number; scale: number } | null>();
+  private writes:Promise<void>=Promise.resolve();
   readonly sources: RecordingSources;
   constructor(public root: string) { this.sources = new RecordingSources(root); }
   private get index() { return path.join(this.root, 'recordings.json'); }
@@ -69,7 +70,10 @@ export class RecordingStore {
     await this.persist();
     return recovered;
   }
-  private persist() { return atomicJSON(this.index, this.entries); }
+  private persist() {
+    const file=this.index,snapshot=structuredClone(this.entries);
+    const next=this.writes.catch(()=>{}).then(()=>atomicJSON(file,snapshot));this.writes=next;return next;
+  }
   private find(id: string) { const r = this.entries.find(r => r.id === id); if (!r || !uuid.test(id)) throw new Error('Grabación no encontrada.'); return r; }
   private file(r: Recording) { return path.join(this.directory(r.saved), r.filename); }
   getPath(id: string) { return this.file(this.find(id)); }
@@ -144,17 +148,17 @@ export class RecordingStore {
   }
   async saveEdits(id: string, input: unknown) {
     const r = this.find(id); const previous = r.cuts || [];
-    r.cuts = normalizeCuts(input, Math.max(.1, r.duration || .1));
-    try { await this.persist(); } catch (e) { r.cuts = previous; throw e; }
+    const cuts=normalizeCuts(input, Math.max(.1, r.duration || .1));r.cuts=cuts;
+    try { await this.persist(); } catch (e) { if(r.cuts===cuts)r.cuts = previous; throw e; }
     return { ...r, cuts: [...r.cuts] };
   }
   async saveFormat(id: string, input: unknown) {
     // The indexed media can end a fraction of a second after the wall clock.
     // Match the same bounded tolerance used by the existing export boundary.
     const r = this.find(id), previous = r.format, format = normalizeFormat(input, Math.max(.1, r.duration) + .5);
-    if (format.output === 'vertical' && !r.hasSources) throw new Error('Graba una toma nueva con cámara para preparar el formato vertical.');
+    if (format.output !== 'original' && !r.hasSources) throw new Error('Graba una toma nueva con cámara para preparar este formato.');
     r.format = format;
-    try { await this.persist(); } catch (error) { r.format = previous; throw error; }
+    try { await this.persist(); } catch (error) { if(r.format===format)r.format = previous; throw error; }
     return { ...r };
   }
   async remove(id: string) {

@@ -135,3 +135,16 @@ test('Streaming muxer writes honor positions and reject invalid offsets',async()
     await store.abort(id);await assert.rejects(fs.stat(store.sources.folder(id)));
   }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+
+test('Rapid format and cut changes serialize index writes without losing the latest edit',async()=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'tomixel-edit-writes-'));
+  try{
+    const store=new RecordingStore(root);await store.init();const id=await store.begin();await store.append(id,Uint8Array.from([1,2,3]).buffer);await store.finish(id,8);
+    const jobs=[];for(let i=0;i<12;i++){
+      jobs.push(store.saveFormat(id,{output:'original',cameraShare:i%2?40:50,base:i%2?'follow':'fit',ranges:[]}));
+      jobs.push(store.saveEdits(id,[{start:1,end:2+i/20}]));
+    }
+    const outcomes=await Promise.allSettled(jobs);assert.equal(outcomes.filter(v=>v.status==='rejected').length,0);
+    const reopened=new RecordingStore(root);await reopened.init();assert.equal(reopened.list()[0].format.cameraShare,40);assert.equal(reopened.list()[0].format.base,'follow');assert.deepEqual(reopened.list()[0].cuts,[{start:1,end:2.55}]);
+  }finally{await fs.rm(root,{recursive:true,force:true});}
+});

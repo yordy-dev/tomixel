@@ -19,24 +19,25 @@ await fs.mkdir(path.join(root,'recordings'),{recursive:true});await fs.rename(pa
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;
 const app=await electron.launch({args:['.'],env,chromiumSandbox:true});
 try{
+ async function waitLibrary(predicate){const until=Date.now()+10000;while(Date.now()<until){const library=await page.evaluate(()=>window.desktop.library());if(predicate(library))return;await new Promise(resolve=>setTimeout(resolve,50));}throw new Error('The library did not reach the expected saved state');}
  const page=await app.firstWindow();page.setDefaultTimeout(45000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Vertical de prueba',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.final-video')?.readyState>=2);await page.getByRole('button',{name:'Formato',exact:true}).click();
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.locator('.vertical-preview-canvas').waitFor();
+ await page.getByRole('button',{name:'Vertical 9:16',exact:true}).click();await page.locator('.vertical-preview-canvas').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('.vertical-preview-canvas');return c?.width===720&&c.getContext('2d').getImageData(360,80,1,1).data[0]>150;});
  const lane=page.locator('.framing-lane');await lane.scrollIntoViewIfNeeded();
  async function select(a,b){const r=await lane.boundingBox(),total=await page.locator('.final-video').evaluate(v=>v.duration);await page.mouse.move(r.x+r.width*a/total,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width*b/total,r.y+r.height/2,{steps:10});await page.mouse.up();}
  await select(1,2);await page.locator('.framing-context').getByRole('button',{name:'Seguir',exact:true}).click();
- await page.waitForFunction(async()=>{const [r]=await window.desktop.library();return r.format?.ranges.length===1;});
+ await waitLibrary(([r])=>r.format?.ranges.length===1);
  const first=await page.evaluate(()=>window.desktop.library());assert.equal(first[0].format.ranges[0].mode,'follow');assert.ok(Math.abs(first[0].format.ranges[0].start-1)<.06);
- await page.getByRole('button',{name:'Deshacer encuadre',exact:true}).click();await page.waitForFunction(async()=>!(await window.desktop.library())[0].format.ranges.length);
+ await page.getByRole('button',{name:'Deshacer encuadre',exact:true}).click();await waitLibrary(([r])=>r.format?.ranges.length===0);
  await select(2,1);await page.locator('.framing-context').getByRole('button',{name:'Fijo',exact:true}).click();
  await page.locator('.framing-handle.end').focus();await page.keyboard.press('ArrowRight');
- await page.waitForFunction(async()=>((await window.desktop.library())[0].format?.ranges[0]?.end||0)>2.01);
+ await waitLibrary(([r])=>(r.format?.ranges[0]?.end||0)>2.01);
  await page.locator('.framing-context summary').click();const exact=page.locator('.framing-times input').nth(1);await exact.fill('2.5');await exact.press('Enter');
- await page.waitForFunction(async()=>Math.abs(((await window.desktop.library())[0].format?.ranges[0]?.end||0)-2.5)<.06);
- await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('original');assert.equal(await lane.count(),0);assert.equal(await page.locator('.vertical-preview-canvas').count(),0);
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.locator('.framing-lane').waitFor();assert.equal((await page.evaluate(()=>window.desktop.library()))[0].format.ranges.length,1);
+ await waitLibrary(([r])=>Math.abs((r.format?.ranges[0]?.end||0)-2.5)<.06);
+ await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('button',{name:'Usar original',exact:true}).click();assert.equal(await lane.count(),0);assert.equal(await page.locator('.vertical-preview-canvas').count(),0);
+ await page.getByRole('button',{name:'Vertical 9:16',exact:true}).click();await page.locator('.framing-lane').waitFor();assert.equal((await page.evaluate(()=>window.desktop.library()))[0].format.ranges.length,1);
  await page.getByRole('button',{name:'50 / 50',exact:true}).click();await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.height===1280);
  const destination=path.join(output,'vertical.mp4');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);

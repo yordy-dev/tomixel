@@ -75,8 +75,13 @@ Tomixel es una grabadora de pantalla local para Windows. Reúne captura, cámara
 ### Edición y entrega
 
 - Corte de fragmentos y exportación MP4.
+- Catálogo Horizontal 16:9 con seis diseños y fondos personalizables.
+- Vertical 9:16 (30/70, 40/60 o 50/50), Retrato 4:5 (40/60) y Cuadrado 1:1 (50/50).
+- Encuadres Fijo, Seguir y Mostrar todo por tramos en los formatos verticales y cuadrados.
 - Capturas de área enviadas al portapapeles.
 - Recuperación de grabaciones después de un cierre inesperado.
+
+Los diseños requieren una toma nueva iniciada con cámara para disponer de pantalla y cámara independientes. En el editor, abre **Formato** y elige la distribución. Cada formato conserva sus ajustes; **Usar original** recupera la composición grabada, con su zoom y sus marcos. Las grabaciones antiguas siguen disponibles en Original. [Guía del catálogo](docs/IMPLEMENTACION_CATALOGO_FORMATOS.md).
 
 ## Descargar y empezar
 

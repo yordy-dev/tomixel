@@ -10,6 +10,8 @@ import { keptSegments, normalizeCuts } from './cuts';
 import { normalizedAudioFilter } from './audio-level';
 import { normalizeFormat } from '../../shared/reframe';
 import { cropCommands, verticalGraph } from './vertical-export';
+import {exportPresentationWidth} from '../../shared/presentation';
+import {presentationGraph,presentationInputs,writePresentationAssets} from './presentation-export';
 
 function ffmpegPath() {
   if (!ffmpegStatic) throw new Error('El conversor MP4 no está disponible.');
@@ -63,7 +65,7 @@ function editFilter(segments: CutRange[], audio: boolean, scale: string, audioFi
   filters.push(scale ? `[vconcat]${scale}[vout]` : '[vconcat]null[vout]');
   return filters.join(';');
 }
-export async function exportMp4(store: RecordingStore, recording: Recording, title: unknown, cutsInput: unknown, durationInput: unknown, resolution: Settings['captureResolution'] = '1080p', progress?: (percent: number) => void, signal?: AbortSignal, formatInput?: unknown) {
+export async function exportMp4(store: RecordingStore, recording: Recording, title: unknown, cutsInput: unknown, durationInput: unknown, resolution: Settings['captureResolution'] = '1080p', progress?: (percent: number) => void, signal?: AbortSignal, formatInput?: unknown,assetsInput?:unknown) {
   const name = validTitle(title);
   if (typeof durationInput !== 'number' || !Number.isFinite(durationInput) || durationInput <= 0 || (recording.duration > 0 && durationInput > recording.duration + .5)) throw new Error('La duración del video no es válida.');
   const cuts = normalizeCuts(cutsInput, durationInput);
@@ -89,15 +91,18 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
     const outputDuration = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0);
     const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', temporary];
     const resize = scale ? ['-vf', scale] : [];
-    if (format.output === 'vertical') {
+    if (format.output !== 'original') {
       const independent = await store.sources.read(recording.id);
-      if (!independent || !recording.hasSources) throw new Error('Esta toma no contiene las fuentes necesarias para vertical. Elige el original o graba una toma nueva con cámara.');
+      if (!independent || !recording.hasSources) throw new Error('Esta toma no contiene las fuentes necesarias para cambiar el formato. Elige el original o graba una toma nueva con cámara.');
       const meta = { ...independent, duration: durationInput };
       workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tomixel-vertical-'));
-      const audio = await hasAudio(input), width = resolution === '2160p' ? 2160 : resolution === '1440p' ? 1440 : 1080;
+      const audio = await hasAudio(input), width = exportPresentationWidth(resolution,format.output,meta.screen);
       await fs.writeFile(path.join(workspace, 'cursor.cmd'), cropCommands(meta, format, width));
-      await fs.writeFile(path.join(workspace, 'filters.txt'), verticalGraph(meta,format,width,segments,audio,audioFilter));
-      await run(['-hide_banner','-loglevel','error','-y','-i',input,'-i',store.getSourcePath(recording.id,'screen'),'-i',store.getSourcePath(recording.id,'camera'),'-filter_complex_threads','2','-filter_complex_script',path.join(workspace,'filters.txt'),'-map','[vout]',...(audio?['-map','[aout]']:[]),'-threads','4',...encode],outputDuration,progress,signal,workspace);
+      const legacy=assetsInput===undefined&&format.output==='vertical'&&!format.verticalBackground;
+      if(!legacy)await writePresentationAssets(workspace,format,width,assetsInput);
+      await fs.writeFile(path.join(workspace, 'filters.txt'), legacy?verticalGraph(meta,format,width,segments,audio,audioFilter):presentationGraph(meta,format,width,segments,audio,audioFilter));
+      const images=legacy?[]:presentationInputs(workspace,Math.min(60,Math.max(1,meta.fps||30)));
+      await run(['-hide_banner','-loglevel','error','-y','-i',input,'-i',store.getSourcePath(recording.id,'screen'),'-i',store.getSourcePath(recording.id,'camera'),...images,'-filter_complex_threads','2','-filter_complex_script',path.join(workspace,'filters.txt'),'-map','[vout]',...(audio?['-map','[aout]']:[]),'-threads','4',...encode],outputDuration,progress,signal,workspace);
     }
     else if (!cuts.length) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
     else if (segments.length === 1) await run(['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-ss', segments[0].start.toFixed(3), '-t', (segments[0].end - segments[0].start).toFixed(3), '-map', '0:v:0', '-map', '0:a?', ...resize, ...audioOptions, ...encode], outputDuration, progress, signal);
