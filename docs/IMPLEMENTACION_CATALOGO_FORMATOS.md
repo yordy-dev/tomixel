@@ -63,3 +63,7 @@ Las pruebas de exportación usan salida 1080p y archivos cortos; no certifican r
 ## Respaldo
 
 El código anterior exacto está en `codex/respaldo-antes-catalogo-20261204`. Para volver, cierra la app, cambia a esa rama y compila con `npm run build`. Esta implementación queda en `codex/catalogo-cuatro-formatos`; no se publica ni se mezcla en main.
+
+## Publicación posterior — 5 de diciembre de 2026
+
+Tras la autorización posterior del usuario, esta implementación se integró en `main` y se publicó en Tomixel 1.8.0. La restricción anterior describe el estado de la prueba del día 4. Resultado y verificación de la descarga: [PUBLICACION_1.8.0.md](PUBLICACION_1.8.0.md).
