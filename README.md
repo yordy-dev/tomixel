@@ -86,7 +86,7 @@ Los diseños requieren una toma nueva iniciada con cámara para disponer de pant
 ## Descargar y empezar
 
 1. Descarga la [versión más reciente](https://github.com/yordy-dev/tomixel/releases/latest).
-2. Ejecuta `Tomixel.Setup.1.7.23.exe` e instala la aplicación.
+2. Ejecuta `Tomixel.Setup.1.8.0.exe` e instala la aplicación.
 3. Abre Tomixel y completa el tutorial inicial.
 4. Elige qué grabar, revisa el diagnóstico y pulsa **Iniciar grabación**.
 

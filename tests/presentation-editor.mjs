@@ -20,9 +20,13 @@ await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'
 await build({entryPoints:['shared/reframe.ts'],outfile:path.join(output,'model.cjs'),bundle:true,platform:'node',format:'cjs'});
 const {formatLayout}=createRequire(import.meta.url)(path.join(output,'model.cjs'));
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;
-const app=await electron.launch({args:['.'],env,chromiumSandbox:true}),results=[];
+const target=process.env.TOMIXEL_EXECUTABLE?{executablePath:path.resolve(process.env.TOMIXEL_EXECUTABLE),args:[]}:{args:['.']};
+const app=await electron.launch({...target,env,chromiumSandbox:true}),results=[];
 try {
  const page=await app.firstWindow();page.setDefaultTimeout(30000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const application=await app.evaluate(({app})=>({packaged:app.isPackaged,version:app.getVersion()}));
+ if(process.env.TOMIXEL_EXECUTABLE)assert.equal(application.packaged,true);
+ results.push(`application ${application.version}, packaged=${application.packaged}`);
  const read=()=>page.evaluate(async()=> (await window.desktop.library())[0]);
  async function saved(predicate){const until=Date.now()+10000;while(Date.now()<until){const r=await read();if(predicate(r.format))return r.format;await new Promise(resolve=>setTimeout(resolve,50));}throw new Error('Format did not persist');}
  async function openMenu(){if(!await page.getByRole('button',{name:'Cerrar formato',exact:true}).count())await page.getByRole('button',{name:'Formato',exact:true}).click();}

@@ -1,5 +1,28 @@
 # Historial de cambios
 
+## 1.8.0 - 2026-12-05
+
+### Añadido
+
+- Catálogo horizontal 16:9: Esencial, Estudio, Ambiente, Ventanas, Esquina y Presentación.
+- Vertical 9:16 con repartos 30/70, 40/60 y 50/50; Retrato 4:5 con 40/60 y Cuadrado 1:1 con 50/50.
+- Fondos con doce gradientes y personalización de dos colores y dirección, guardados por diseño.
+- Encuadres Fijo, Seguir y Mostrar todo por tramos, con ajustes independientes para cada formato.
+- Marcos de cámara, confirmación de salida integrada y controles de reproducción que se ocultan durante la visualización.
+
+### Corregido
+
+- Se recupera el nivel de la voz sin amplificar el silencio ni recortar audio sano.
+- El primer fotograma conserva la posición elegida de la cámara.
+- El teleprompter mantiene su visibilidad y se cierra al detener; permite recorrer el guion con la rueda.
+- Las escrituras rápidas de cortes y formatos se serializan para conservar la última edición.
+- El panel Formato permanece dentro de ventanas estrechas y admite temas claro y oscuro.
+
+### Compatibilidad
+
+- Las tomas nuevas iniciadas con cámara conservan pantalla y cámara independientes para recomponer el video. Las antiguas siguen disponibles en Original.
+- Original conserva el zoom y los marcos grabados; los diseños nuevos usan las fuentes limpias. Los cortes y el audio se conservan al exportar.
+
 ## 1.7.24 - 2026-11-01
 
 ### Mejorado
