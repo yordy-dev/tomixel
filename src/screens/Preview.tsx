@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Check, Clipboard, Download, FastForward, FolderOpen, Maximize, Minimize, MoreHorizontal, Pause, Play, Redo2, Rewind, RotateCcw, Save, Scissors, StepBack, StepForward, Trash2, Undo2, X } from 'lucide-react';
-import type { CutRange, Recording } from '../../shared/types';
+import type { CutRange, Recording, Settings } from '../../shared/types';
 import { Header } from '../components/ui';
 import { mergeCuts, skipRemovedTime } from '../services/editor';
 import { bytes, duration } from '../utils/format';
 import { activeFraming,withFraming,usesComposition,defaultFormat, normalizeFormat, type EditorFormat, type EditorSources } from '../../shared/reframe';
-import {exportPresentationWidth} from '../../shared/presentation';
+import {presentationExportPlan} from '../../shared/presentation-quality';
 import {makePresentationAssets} from '../services/presentation-render';
 import { FormatMenu } from '../components/FormatEditor';
 import { FramingTimeline } from '../components/FramingTimeline';
@@ -45,7 +45,7 @@ async function makeTimelineAssets(source: string, total: number) {
   video.removeAttribute('src'); video.load(); return thumbnails;
 }
 
-export function Preview({ recording, update, back, again, error, registerLeaveGuard }: { recording: Recording; update: (r: Recording) => void; back: () => void; again: () => void; error: (e: unknown) => void; registerLeaveGuard: (guard: (() => Promise<boolean>) | null) => void }) {
+export function Preview({ recording, update, back, again, error, registerLeaveGuard, resolution }: { recording: Recording; update: (r: Recording) => void; back: () => void; again: () => void; error: (e: unknown) => void; registerLeaveGuard: (guard: (() => Promise<boolean>) | null) => void; resolution: Settings['captureResolution'] }) {
   const moreMenu = useRef<HTMLDetailsElement>(null);
   const discarded = useRef(false);
   const leaveDialog = useLeaveRecordingDialog();
@@ -168,7 +168,7 @@ export function Preview({ recording, update, back, again, error, registerLeaveGu
   useEffect(() => { function keyboard(event: KeyboardEvent) { const node = event.target as HTMLElement | null; if (leaveDialog.open || node?.matches('input, textarea, button, select, summary, [contenteditable="true"]') || loadingEditor) return; if (event.code === 'Space') { event.preventDefault(); if (video.current?.paused) void video.current.play(); else video.current?.pause(); } if (event.key === 'ArrowLeft') { event.preventDefault(); seek(playhead - frame); } if (event.key === 'ArrowRight') { event.preventDefault(); seek(playhead + frame); } if (event.key.toLowerCase() === 'i') setSelection(current => ({ start: current?.start ?? playhead, end: Math.max(current?.end ?? playhead, playhead) })); if (event.key.toLowerCase() === 'o') setSelection(current => ({ start: Math.min(current?.start ?? playhead, playhead), end: playhead })); if (event.key === 'Delete') removeSelection(); if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); undo(); } if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); redo(); } } window.addEventListener('keydown', keyboard); return () => window.removeEventListener('keydown', keyboard); });
   async function save() { setBusy(true); try { await window.desktop.saveFormat(recording.id, format); update(await window.desktop.save(recording.id, title)); } catch (e) { error(e); } finally { setBusy(false); } }
   async function discard() { setBusy(true); try { if (await window.desktop.discard(recording.id)) { discarded.current = true; back(); } } catch (e) { error(e); } finally { setBusy(false); } }
-  async function exportVideo() { setBusy(true); setExported(''); setExportProgress({ percent: 0, stage: 'Exportando MP4' }); try { await window.desktop.saveFormat(recording.id, format); const config=usesComposition(format)?await window.desktop.config():null;const assets=config?await makePresentationAssets(format,exportPresentationWidth(config.settings.captureResolution,format.output,sources?.screen)):undefined;const result = await window.desktop.exportMp4(recording.id, title, cuts, total, format,assets); if (result) setExported(`MP4 exportado: ${result}`); } catch (e) { if (!(e instanceof Error) || !/cancelada/i.test(e.message)) error(e); else setExported('Exportación cancelada. El original permanece intacto.'); } finally { setBusy(false); setExportProgress(null); } }
+  async function exportVideo() { setBusy(true); setExported(''); setExportProgress({ percent: 0, stage: 'Exportando MP4' }); try { await window.desktop.saveFormat(recording.id, format); const config=usesComposition(format)?await window.desktop.config():null;const assets=config?await makePresentationAssets(format,presentationExportPlan(format,config.settings.captureResolution,sources||undefined).width):undefined;const result = await window.desktop.exportMp4(recording.id, title, cuts, total, format,assets); if (result) setExported(`MP4 exportado: ${result}`); } catch (e) { if (!(e instanceof Error) || !/cancelada/i.test(e.message)) error(e); else setExported('Exportación cancelada. El original permanece intacto.'); } finally { setBusy(false); setExportProgress(null); } }
   function capture() { try { const element = video.current; if (!element?.videoWidth) throw new Error('Espera a que el fotograma termine de cargar.'); element.pause(); const canvas = document.createElement('canvas'); canvas.width = element.videoWidth; canvas.height = element.videoHeight; const context = canvas.getContext('2d'); if (!context) throw new Error('No se pudo preparar el fotograma.'); if (usesComposition(format) && verticalCanvas.current) { if(verticalCanvas.current.dataset.ready!=='true')throw new Error('Espera a que termine de cargar el formato.');canvas.width = verticalCanvas.current.width; canvas.height = verticalCanvas.current.height; context.drawImage(verticalCanvas.current, 0, 0); } else context.drawImage(element, 0, 0); setShot(canvas); } catch (reason) { error(reason); } }
   const displayCuts = cutDraft ? cuts.map((cut, index) => index === cutDraft.index ? cutDraft.range : cut) : cuts, percent = (value: number) => `${value / total * 100}%`;
   return <><Header title="Grabación finalizada" back={back} /><main className="preview-content">
@@ -177,7 +177,7 @@ export function Preview({ recording, update, back, again, error, registerLeaveGu
       <label className="preview-name">Nombre<input aria-label="Nombre de grabación" value={title} maxLength={160} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
       <div className="preview-actions">
         <button className={`secondary preview-save ${recording.saved && title === recording.title ? 'is-saved' : ''}`} onClick={() => void save()} disabled={busy || (recording.saved && title === recording.title)}>{recording.saved && title === recording.title ? <Check size={17} /> : <Save size={17} />}{recording.saved && title === recording.title ? 'Borrador guardado' : recording.saved ? 'Guardar nombre' : 'Guardar borrador'}</button>
-        <FormatMenu value={format} change={changeFormat} available={!!sources} tracking={!!sources?.cursor.length} disabled={busy || loadingEditor} />
+        <FormatMenu value={format} change={changeFormat} available={!!sources} tracking={!!sources?.cursor.length} disabled={busy || loadingEditor} source={sources} resolution={resolution} />
         <button className="secondary export-button" disabled={busy || remaining < .1} onClick={() => void exportVideo()}><Download size={17} />{cuts.length ? 'Descargar MP4 editado' : 'Descargar MP4'}</button>
         <details className="preview-more" ref={moreMenu}>
           <summary className="icon-button" role="button" aria-label="Más opciones de grabación"><MoreHorizontal size={20} /></summary>

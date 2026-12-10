@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState,type RefObject } from 'react';
 import { type EditorFormat, type EditorSources } from '../../shared/reframe';
 import { outputRatios } from '../../shared/presentation';
+import {previewRenderWidth} from '../../shared/presentation-quality';
 import { paintPresentation } from '../services/presentation-render';
 
 export function paintVertical(context: CanvasRenderingContext2D, screen: HTMLVideoElement, camera: HTMLVideoElement, sources: EditorSources, format: EditorFormat, time: number, width: number) {
@@ -10,12 +11,25 @@ export function paintVertical(context: CanvasRenderingContext2D, screen: HTMLVid
 class VerticalPlayback {
   private videos: HTMLVideoElement[];
   private frame=0;private alive=true;private failed=false;private paintedAt=0;private firstPaint=true;
+  private observer:ResizeObserver|null=null;private resizeFrame=0;private bounds={width:0,height:0};
   private events=['play','pause','seeking','seeked','timeupdate','ended'];
   constructor(private main: HTMLVideoElement,private context: CanvasRenderingContext2D,private sources: EditorSources,private format:()=>EditorFormat,private fail:(error:unknown)=>void,private ready:()=>void) {
     this.sync=this.sync.bind(this);this.draw=this.draw.bind(this);this.report=this.report.bind(this);
     this.videos=[sources.screenUrl,sources.cameraUrl].map(src=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.crossOrigin='anonymous';v.preload='auto';v.src=src;return v;});
     this.videos.forEach(v=>{v.addEventListener('loadedmetadata',this.sync);v.addEventListener('loadeddata',this.sync);v.addEventListener('seeked',this.draw);v.addEventListener('error',this.report);});
-    this.events.forEach(e=>main.addEventListener(e,this.sync));this.sync();
+    this.events.forEach(e=>main.addEventListener(e,this.sync));
+    const parent=context.canvas.parentElement;if(parent){this.bounds={width:parent.clientWidth,height:parent.clientHeight};this.observer=new ResizeObserver(this.resize);this.observer.observe(parent);}
+    window.addEventListener('resize',this.resize);document.addEventListener('fullscreenchange',this.resize);this.sync();
+  }
+  private resize=()=>{cancelAnimationFrame(this.resizeFrame);this.resizeFrame=requestAnimationFrame(()=>{const parent=this.context.canvas.parentElement;if(!this.alive||!parent)return;this.bounds={width:parent.clientWidth,height:parent.clientHeight};this.draw();});};
+  private renderWidth(format:EditorFormat) {
+    const canvas=this.context.canvas;
+    if(format.output!=='horizontal'){canvas.style.width='';canvas.style.height='';return 720;}
+    const fullscreen=document.fullscreenElement===canvas.parentElement,maxHeight=fullscreen?this.bounds.height:560;
+    const visible=Math.max(1,Math.min(this.bounds.width,maxHeight*16/9));
+    const width=`${visible}px`,height=`${visible*9/16}px`;
+    if(canvas.style.width!==width)canvas.style.width=width;if(canvas.style.height!==height)canvas.style.height=height;
+    return previewRenderWidth(format.output,visible,window.devicePixelRatio,!this.main.paused&&!this.main.ended);
   }
   private report() { if(!this.alive||this.failed)return;this.failed=true;this.fail(new Error('No se pudo leer una fuente del formato. El video original permanece disponible.')); }
   private start(v: HTMLVideoElement) { void v.play().catch(reason=>{if(this.alive&&!this.main.paused&&(reason as Error).name!=='AbortError')this.report();}); }
@@ -33,11 +47,12 @@ class VerticalPlayback {
     if(active)this.frame=requestAnimationFrame(this.draw);
   }
   private paint(now:number) {
-    const format=this.format(),painted=paintVertical(this.context,this.videos[0],this.videos[1],this.sources,format,this.main.currentTime,format.output==='horizontal'?1280:720);this.paintedAt=now;
+    const format=this.format(),painted=paintVertical(this.context,this.videos[0],this.videos[1],this.sources,format,this.main.currentTime,this.renderWidth(format));this.paintedAt=now;
     if(painted&&this.firstPaint){this.firstPaint=false;this.context.canvas.dataset.ready='true';this.ready();}
   }
   release() {
     this.alive=false;cancelAnimationFrame(this.frame);this.events.forEach(e=>this.main.removeEventListener(e,this.sync));
+    cancelAnimationFrame(this.resizeFrame);this.observer?.disconnect();window.removeEventListener('resize',this.resize);document.removeEventListener('fullscreenchange',this.resize);
     this.videos.forEach(v=>{v.removeEventListener('loadedmetadata',this.sync);v.removeEventListener('loadeddata',this.sync);v.removeEventListener('seeked',this.draw);v.removeEventListener('error',this.report);v.pause();v.removeAttribute('src');v.load();});
   }
 }

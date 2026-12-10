@@ -156,7 +156,7 @@ export default function App() {
       {page === 'settings' && <SettingsScreen config={config} state={state} initialTab={tab} change={change} folder={() => void folder()} back={active ? closeRecordingSettings : () => navigate('home')} error={report} />}
       {page === 'sources' && <SourcePicker back={() => { startingAfterPick.current = false; navigate('home'); }} error={report} select={s => { setSource(s); navigate('home'); if (startingAfterPick.current) { startingAfterPick.current = false; void engine.start(s.id, s.crop, s.displayId); } }} />}
       {page === 'library' && <Library back={again} error={report} recovered={config.recovered} open={r => { setRecording(r); navigate('preview'); }} />}
-      {page === 'preview' && recording && <Preview recording={recording} update={setRecording} back={() => navigate('library')} again={again} error={report} registerLeaveGuard={registerLeaveGuard} />}
+      {page === 'preview' && recording && <Preview recording={recording} update={setRecording} back={() => navigate('library')} again={again} error={report} registerLeaveGuard={registerLeaveGuard} resolution={config.settings.captureResolution} />}
       {page === 'help' && <Help back={() => navigate('home')} navigate={navigate} version={config.version} tutorial={() => { navigate('home'); setShowTutorial(true); }} />}
     </>}
     {message && <div className={`notice ${!problem ? 'success-notice' : ''} ${active ? 'compact-notice' : ''}`} role={problem ? 'alert' : 'status'}>{problem ? <AlertCircle size={17} /> : <CircleCheck size={17} />}<span>{message}</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => { setError(''); setFeedback(''); engine.clearError(); }}><X size={15} /></button></div>}

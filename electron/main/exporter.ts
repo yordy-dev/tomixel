@@ -10,7 +10,7 @@ import { keptSegments, normalizeCuts } from './cuts';
 import { normalizedAudioFilter } from './audio-level';
 import { normalizeFormat } from '../../shared/reframe';
 import { cropCommands, verticalGraph } from './vertical-export';
-import {exportPresentationWidth} from '../../shared/presentation';
+import {presentationExportPlan} from '../../shared/presentation-quality';
 import {presentationGraph,presentationInputs,writePresentationAssets} from './presentation-export';
 
 function ffmpegPath() {
@@ -96,7 +96,7 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
       if (!independent || !recording.hasSources) throw new Error('Esta toma no contiene las fuentes necesarias para cambiar el formato. Elige el original o graba una toma nueva con cámara.');
       const meta = { ...independent, duration: durationInput };
       workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'tomixel-vertical-'));
-      const audio = await hasAudio(input), width = exportPresentationWidth(resolution,format.output,meta.screen);
+      const audio = await hasAudio(input), width = presentationExportPlan(format,resolution,meta).width;
       await fs.writeFile(path.join(workspace, 'cursor.cmd'), cropCommands(meta, format, width));
       const legacy=assetsInput===undefined&&format.output==='vertical'&&!format.verticalBackground;
       if(!legacy)await writePresentationAssets(workspace,format,width,assetsInput);

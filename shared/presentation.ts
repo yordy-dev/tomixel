@@ -3,7 +3,7 @@ export type HorizontalDesign = 'esencial' | 'estudio' | 'ambiente' | 'ventanas' 
 export type CameraPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 export type PaletteCollection = 'neutros' | 'academicos' | 'creativos';
 export interface Background { preset: string; colors: [string,string]; angle: 90 | 130 | 180 }
-export interface HorizontalLayout { design: HorizontalDesign; position: CameraPosition; background: Background; title: string; backgrounds?:Partial<Record<HorizontalDesign,Background>> }
+export interface HorizontalLayout { design: HorizontalDesign; position: CameraPosition; background: Background; title: string; backgrounds?:Partial<Record<HorizontalDesign,Background>>; preserveDetail?:boolean }
 export interface Rect { x: number; y: number; width: number; height: number }
 export interface PresentationLayout {
   width: number; height: number; screen: Rect; camera: Rect; screenRadius: number; cameraRadius: number;
@@ -57,6 +57,7 @@ export function normalizeHorizontal(input: unknown): HorizontalLayout {
   if(input===undefined)return defaultHorizontal();const h=input as HorizontalLayout;
   if(!validHorizontalHeader(h))throw new Error('El diseño horizontal no es válido.');
   const result:HorizontalLayout={design:h.design,position:normalizePosition(h.position),background:normalizeBackground(h.background),title:h.title};
+  if(h.preserveDetail!==undefined){if(typeof h.preserveDetail!=='boolean')throw new Error('La opción de nitidez no es válida.');result.preserveDetail=h.preserveDetail;}
   if(h.backgrounds!==undefined)result.backgrounds=normalizeDesignBackgrounds(h);
   return result;
 }

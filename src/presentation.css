@@ -78,6 +78,11 @@
 .format-position-map [aria-pressed=true] { background:color-mix(in srgb,var(--coral) 15%,var(--surface)); }
 .format-position-map [aria-pressed=true]::before { background:var(--coral); box-shadow:0 0 0 2px var(--surface); }
 .format-original { margin-top:15px; font-size:12px; }
+.format-export-quality { border-top:1px solid var(--line); margin-top:16px; padding-top:14px; font-size:12px; }
+.format-export-quality > div { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.format-export-quality small { display:block; color:var(--muted); font-size:11px; line-height:1.5; margin-top:4px; }
+.format-export-quality p { font-size:11px; color:var(--muted); margin:9px 0 0; }
+.format-export-quality strong { color:var(--text); font-weight:600; }
 .editor-player .vertical-preview-canvas { height:auto; max-height:560px; max-width:100%; width:auto; }
 .composition-loading { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); background:var(--soft); font-size:13px; }
 @media(max-width:740px) { .preview-actions .format-menu[open] { flex-basis:auto; order:initial; }.format-menu .format-popover { margin:0; }.format-catalog { gap:8px; }.format-catalog > button { font-size:11px; }.format-compositions > button { font-size:11px; } }

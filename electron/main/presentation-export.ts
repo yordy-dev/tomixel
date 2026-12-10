@@ -25,19 +25,20 @@ export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:nu
   const layout=formatLayout(edit,width),screen=layout.screen,camera=layout.camera,fps=Math.min(60,Math.max(1,meta.fps||30)),end=num(meta.duration);
   const sw=Math.round(meta.screen.width*meta.crop.width),sh=Math.round(meta.screen.height*meta.crop.height),sx=Math.round(meta.screen.width*meta.crop.x),sy=Math.round(meta.screen.height*meta.crop.y);
   const rect=fillRect(sw,sh,screen.width,screen.height,{x:.5,y:.5}),opacity=1-exportFramingAt(edit,meta,0).fit;
+  const sampling=edit.output==='horizontal'?':flags=lanczos+accurate_rnd+full_chroma_int':'';
   const filters=[
     `[1:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},crop=${sw}:${sh}:${sx}:${sy}:exact=1,split=2[sfill][sfit]`,
     `[3:v]setpts=PTS-STARTPTS,trim=duration=${end},split=2[base][fitcanvas]`,
     `[fitcanvas]crop=${screen.width}:${screen.height}:${screen.x}:${screen.y}:exact=1[fitbg]`,
-    `[sfill]sendcmd=f=cursor.cmd,crop@view=${num(rect.width)}:${num(rect.height)}:exact=1,scale=${screen.width}:${screen.height},setsar=1[fill]`,
-    `[sfit]scale=${screen.width}:${screen.height}:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1[fitimage]`,
+    `[sfill]sendcmd=f=cursor.cmd,crop@view=${num(rect.width)}:${num(rect.height)}:exact=1,scale=${screen.width}:${screen.height}${sampling},setsar=1[fill]`,
+    `[sfit]scale=${screen.width}:${screen.height}:force_original_aspect_ratio=decrease:force_divisible_by=2${sampling},setsar=1[fitimage]`,
     '[fitbg][fitimage]overlay=(W-w)/2:(H-h)/2:shortest=1:format=auto[fit]',
     `[fill][fit]blend@layout=all_mode=normal:all_opacity=${opacity}:shortest=1[screen]`,
     '[4:v]format=gray[smask]',
     '[screen][smask]alphamerge[screen-alpha]',
     `[base][screen-alpha]overlay=${screen.x}:${screen.y}:shortest=1:format=auto[with-screen]`,
     '[with-screen][6:v]overlay=0:0:shortest=1:format=auto[decorated]',
-    `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${camera.width}:${camera.height}:force_original_aspect_ratio=increase,crop=${camera.width}:${camera.height},setsar=1[camera]`,
+    `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${camera.width}:${camera.height}:force_original_aspect_ratio=increase${sampling},crop=${camera.width}:${camera.height},setsar=1[camera]`,
     '[5:v]format=gray[cmask]',
     '[camera][cmask]alphamerge[camera-alpha]',
     `[decorated][camera-alpha]overlay=${camera.x}:${camera.y}:shortest=1:format=auto[vertical]`

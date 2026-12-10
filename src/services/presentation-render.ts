@@ -3,7 +3,8 @@ import {gradientLine,type PresentationLayout,type Rect} from '../../shared/prese
 import type {PresentationAssets} from '../../shared/types';
 
 function surface(width:number,height:number) { const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;return canvas; }
-function context(canvas:HTMLCanvasElement) { const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo preparar la composición.');return ctx; }
+function quality(ctx:CanvasRenderingContext2D) {ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';return ctx;}
+function context(canvas:HTMLCanvasElement) { const ctx=canvas.getContext('2d');if(!ctx)throw new Error('No se pudo preparar la composición.');return quality(ctx); }
 function roundPath(ctx:CanvasRenderingContext2D,rect:Rect,radius:number) {
   const {x,y,width:w,height:h}=rect,r=Math.max(0,Math.min(radius,w/2,h/2));ctx.beginPath();
   ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
@@ -42,9 +43,12 @@ export function screenFraming(format:EditorFormat,sources:EditorSources,time:num
 function paintScreen(ctx:CanvasRenderingContext2D,screen:HTMLVideoElement,sources:EditorSources,format:EditorFormat,time:number,layers:PaintCache) {
   const {screen:target}=layers.layout,crop=sources.crop,sw=screen.videoWidth*crop.width,sh=screen.videoHeight*crop.height,sx=screen.videoWidth*crop.x,sy=screen.videoHeight*crop.y;
   const at=screenFraming(format,sources,time),rect=fillRect(sw,sh,target.width,target.height,at);
-  ctx.save();roundPath(ctx,target,layers.layout.screenRadius);ctx.clip();ctx.drawImage(screen,sx+rect.x,sy+rect.y,rect.width,rect.height,target.x,target.y,target.width,target.height);
-  if(at.fit>0){
-    const fit=context(layers.fit),scale=Math.min(target.width/sw,target.height/sh),w=sw*scale,h=sh*scale;
+  ctx.save();roundPath(ctx,target,layers.layout.screenRadius);ctx.clip();
+  if(at.fit<1)ctx.drawImage(screen,sx+rect.x,sy+rect.y,rect.width,rect.height,target.x,target.y,target.width,target.height);
+  const scale=Math.min(target.width/sw,target.height/sh),w=sw*scale,h=sh*scale;
+  if(at.fit===1)ctx.drawImage(screen,sx,sy,sw,sh,target.x+(target.width-w)/2,target.y+(target.height-h)/2,w,h);
+  else if(at.fit>0){
+    const fit=context(layers.fit);
     fit.drawImage(layers.base,target.x,target.y,target.width,target.height,0,0,target.width,target.height);fit.drawImage(screen,sx,sy,sw,sh,(target.width-w)/2,(target.height-h)/2,w,h);
     ctx.globalAlpha=at.fit;ctx.drawImage(layers.fit,target.x,target.y);
   }
@@ -54,6 +58,7 @@ export function paintPresentation(ctx:CanvasRenderingContext2D,screen:HTMLVideoE
   if(screen.readyState<2||camera.readyState<2)return false;
   const layers=paintCache(ctx,format,width),layout=layers.layout;
   if(ctx.canvas.width!==layout.width||ctx.canvas.height!==layout.height){ctx.canvas.width=layout.width;ctx.canvas.height=layout.height;}
+  quality(ctx);
   ctx.drawImage(layers.base,0,0);paintScreen(ctx,screen,sources,format,time,layers);ctx.drawImage(layers.decoration,0,0);
   const target=layout.camera,rect=fillRect(camera.videoWidth,camera.videoHeight,target.width,target.height,{x:.5,y:.5});
   ctx.save();roundPath(ctx,target,layout.cameraRadius);ctx.clip();
