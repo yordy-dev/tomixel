@@ -56,8 +56,7 @@ function reframedBackground(value:EditorFormat) {const output=compactOutput(valu
 function withBackground(value:EditorFormat,background:Background):EditorFormat {const output=compactOutput(value);return output?{...value,[output]:{...compactFormat(value,output),background}}:{...value,verticalBackground:background};}
 function VerticalRatios({value,change}:ControlsProps) {
   if(value.output!=='vertical')return null;
-  return <><span className="format-label">Diseño</span><div className="format-layout-preview"><LayoutMiniature format={value}/><span>Cámara arriba · pantalla abajo</span></div>
-    <span className="format-label">Reparto</span><div className="format-ratios">{([30,40,50] as const).map(share=><button key={share} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}>{share} / {100-share}</button>)}</div></>;
+  return <><span className="format-label">Diseño</span><div className="format-catalog format-vertical-designs" role="group" aria-label="Diseños de Vertical">{([30,40,50] as const).map(share=><button key={share} aria-label={`${share} / ${100-share}`} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}><LayoutMiniature format={{...value,cameraShare:share}}/><span>{share} / {100-share}</span></button>)}</div></>;
 }
 function CompactPosition({value,change}:ControlsProps) {
   const output=compactOutput(value);if(!output)return null;const compact=compactFormat(value,output);if(compact.composition!=='bubble')return null;
