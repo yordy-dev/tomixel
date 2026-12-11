@@ -1,5 +1,28 @@
 # Historial de cambios
 
+## 1.8.1 - 2026-12-11
+
+### Mejorado
+
+- Inicio de tamaño intermedio (360×480) con cuatro accesos y controles más cómodos.
+- Ajustes reorganizados en Grabación, Cámara, Audio, Teleprompter, Atajos y General; marcos más visibles y detalles técnicos desplegables.
+- Vista previa adaptada a la densidad de pantalla en Horizontal, Vertical, Retrato y Cuadrado, también en pantalla completa.
+- Escalado de mayor calidad en MP4 y opción Conservar detalle de pantalla, independiente por formato, con dimensiones visibles antes de descargar.
+
+### Corregido
+
+- Inicio y controles de grabación parten de arriba a la derecha; la cámara, abajo a la izquierda, con margen visual.
+- Ajustes, selector y otras vistas grandes conservan su propia ubicación y no sobrescriben la de Inicio al cerrarse hacia la bandeja.
+- Los arrastres manuales se recuerdan entre grabaciones y reinicios; los reajustes automáticos no alteran esa preferencia.
+- La cámara conserva su esquina al cambiar tamaño o volver de pantalla completa, y recuerda su monitor.
+- Las ventanas se adaptan al monitor disponible y su escala sin perder la ubicación elegida.
+
+### Compatibilidad
+
+- Se restablecen una sola vez las posiciones antiguas para aplicar las ubicaciones acordadas. Los demás ajustes y grabaciones se conservan.
+- Conservar detalle puede aumentar resolución, tiempo de exportación y tamaño del archivo. Apagado respeta la resolución elegida; los borradores existentes siguen válidos.
+- Se mantienen los diseños, repartos, audio, cortes, zoom y teleprompter.
+
 ## 1.8.0 - 2026-12-05
 
 ### Añadido

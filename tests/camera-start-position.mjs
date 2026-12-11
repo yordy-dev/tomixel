@@ -43,6 +43,10 @@ async function run(name,expected) {
       for(const track of stream.getTracks()){const stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop();};}return stream;
     };});
     await page.reload();await page.getByRole('button',{name:'Iniciar grabación',exact:true}).waitFor();
+    if(name==='first-start'){
+      let delta;for(let i=0;i<80;i++){delta=await app.evaluate(({BrowserWindow,screen},p)=>{const w=BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Tomixel Camera');if(!w)return null;const b=w.getBounds(),a=screen.getDisplayMatching(b).workArea;return {x:Math.round(a.x+31+p.x*(a.width-b.width-62))-b.x,y:Math.round(a.y+31+p.y*(a.height-b.width-62))-b.y};},position);if(delta)break;await page.waitForTimeout(100);}
+      assert.ok(delta);await page.evaluate(delta=>window.desktop.moveBubble(delta),delta);await page.waitForTimeout(200);
+    }
     await page.waitForFunction(()=>document.querySelector('.source-card strong')?.textContent&&!document.querySelector('.source-card strong')?.textContent.includes('Elegir'));
     await app.evaluate(async({BrowserWindow,screen})=>{
       const backdrop=new BrowserWindow({...screen.getPrimaryDisplay().bounds,show:false,frame:false,skipTaskbar:true,webPreferences:{sandbox:true}});

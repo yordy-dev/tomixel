@@ -171,6 +171,6 @@ else {
     windows.main.on('closed', () => { windows.camera?.destroy(); windows.teleprompter?.destroy(); });
   }).catch(e => { dialog.showErrorBox('Tomixel', String(e)); app.quit(); });
 }
-app.on('before-quit', () => { quitting = true; });
+app.on('before-quit', () => { quitting = true; windows.persistPosition(); });
 app.on('will-quit', () => { tray?.destroy(); tray = null; globalShortcut.unregisterAll(); clickMonitor.stop(); void storage?.closeHandles(); });
 app.on('window-all-closed', () => {});

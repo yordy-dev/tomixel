@@ -67,7 +67,7 @@ export function registerIPC() {
   handle('bubble-move', delta => {
     if (!delta || !Number.isFinite(delta.x) || !Number.isFinite(delta.y) || Math.abs(delta.x) > 5000 || Math.abs(delta.y) > 5000) throw new Error('Movimiento inválido.');
     if (!windows.camera || preferences.settings.cameraView === 'fullscreen') return;
-    const [x, y] = windows.camera.getPosition(); windows.camera.setPosition(Math.round(x + delta.x), Math.round(y + delta.y));
+    windows.moveBubble(delta);
   }, false, true);
   handle('camera-action', async action => {
     if (!['remove', 'small', 'medium', 'fullscreen', 'image'].includes(action)) throw new Error('Acción de cámara inválida.');
