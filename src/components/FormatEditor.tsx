@@ -49,14 +49,15 @@ function HorizontalControls({value,change}:ControlsProps) {
 }
 function CompactChoices({value,change}:ControlsProps) {
   if(value.output!=='portrait'&&value.output!=='square')return null;const output=value.output,c=compactFormat(value,output),share=output==='portrait'?40:50;
-  return <><span className="format-label">Composición</span><div className="format-compositions">{(['split','bubble'] as const).map(composition=>{const edit={...value,[output]:{...c,composition}};return <button key={composition} aria-label={composition==='split'?'Cámara y pantalla':'Pantalla protagonista'} aria-pressed={c.composition===composition} onClick={()=>change(edit)}><LayoutMiniature format={edit}/><span>{composition==='split'?'Cámara y pantalla':'Pantalla protagonista'}<small>{composition==='split'?`${share} / ${100-share}`:'Cámara circular'}</small></span></button>;})}</div></>;
+  return <><span className="format-label">Diseño</span><div className="format-compositions">{(['split','bubble'] as const).map(composition=>{const edit={...value,[output]:{...c,composition}};return <button key={composition} aria-label={composition==='split'?'Cámara y pantalla':'Pantalla protagonista'} aria-pressed={c.composition===composition} onClick={()=>change(edit)}><LayoutMiniature format={edit}/><span>{composition==='split'?'Cámara y pantalla':'Pantalla protagonista'}<small>{composition==='split'?`Reparto ${share} / ${100-share}`:'Cámara circular'}</small></span></button>;})}</div></>;
 }
 function compactOutput(value:EditorFormat) {return value.output==='portrait'||value.output==='square'?value.output:null;}
 function reframedBackground(value:EditorFormat) {const output=compactOutput(value);return output?compactFormat(value,output).background:value.verticalBackground||presetBackground('grafito');}
 function withBackground(value:EditorFormat,background:Background):EditorFormat {const output=compactOutput(value);return output?{...value,[output]:{...compactFormat(value,output),background}}:{...value,verticalBackground:background};}
 function VerticalRatios({value,change}:ControlsProps) {
   if(value.output!=='vertical')return null;
-  return <><span className="format-label">Cámara arriba · pantalla abajo</span><div className="format-ratios">{([30,40,50] as const).map(share=><button key={share} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}>{share} / {100-share}</button>)}</div></>;
+  return <><span className="format-label">Diseño</span><div className="format-layout-preview"><LayoutMiniature format={value}/><span>Cámara arriba · pantalla abajo</span></div>
+    <span className="format-label">Reparto</span><div className="format-ratios">{([30,40,50] as const).map(share=><button key={share} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}>{share} / {100-share}</button>)}</div></>;
 }
 function CompactPosition({value,change}:ControlsProps) {
   const output=compactOutput(value);if(!output)return null;const compact=compactFormat(value,output);if(compact.composition!=='bubble')return null;
@@ -66,7 +67,7 @@ function ReframedControls(props:ControlsProps) {
   const {value,change,tracking}=props,output=value.output,background=reframedBackground(value);
   function chooseBackground(next:Background){change(withBackground(value,next));}
   return <><VerticalRatios {...props}/><CompactChoices {...props}/>
-    <span className="format-label">Encuadre de pantalla</span><ModeChoices active={activeFraming(value).base} disabled={false} tracking={tracking} choose={base=>change(withFraming(value,{base}))}/>
+    <span className="format-label">Encuadre</span><ModeChoices active={activeFraming(value).base} disabled={false} tracking={tracking} choose={base=>change(withFraming(value,{base}))}/>
     {!tracking&&<p className="format-note">Sin trayectoria del cursor. Usa Fijo o Mostrar todo.</p>}
     <GradientEditor key={output} value={background} change={chooseBackground} reset={()=>chooseBackground(presetBackground(output==='portrait'?'tiza':output==='square'?'plata':'grafito'))}/>
     <CompactPosition {...props}/>

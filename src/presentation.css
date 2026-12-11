@@ -24,7 +24,8 @@
 .format-compositions { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
 .format-compositions > button { display:flex; align-items:center; gap:9px; padding:9px; text-align:left; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--text); font-size:12px; min-width:0; }
 .format-compositions small { display:block; color:var(--muted); font-size:11px; margin-top:5px; }
-.format-compositions .format-miniature { flex:none; width:43px; margin:0; }
+.format-compositions .format-miniature, .format-layout-preview .format-miniature { flex:none; width:43px; margin:0; }
+.format-layout-preview { display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--soft); color:var(--text); font-size:12px; }
 .format-menu .format-ratios { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
 .format-menu .format-ratios button { min-height:37px; padding:7px 5px; border:1px solid var(--line); border-radius:8px; color:var(--text); background:var(--surface); font-size:12px; }
 .format-menu .format-ratios [aria-pressed=true] { border-color:var(--coral); background:color-mix(in srgb,var(--coral) 7%,var(--surface)); }
