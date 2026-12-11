@@ -88,7 +88,7 @@ En Horizontal, **Conservar detalle de pantalla** calcula una salida mayor cuando
 ## Descargar y empezar
 
 1. Descarga la [versión más reciente](https://github.com/yordy-dev/tomixel/releases/latest).
-2. Ejecuta `Tomixel.Setup.1.8.0.exe` e instala la aplicación.
+2. Abre el instalador descargado e instala la aplicación.
 3. Abre Tomixel y completa el tutorial inicial.
 4. Elige qué grabar, revisa el diagnóstico y pulsa **Iniciar grabación**.
 

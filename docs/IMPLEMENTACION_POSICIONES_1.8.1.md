@@ -6,12 +6,12 @@ Base `3d8c33e`, rama de trabajo `codex/posiciones-1.8.1`. El árbol rastreado es
 
 ## Lista
 
-- [ ] Separar ubicaciones de Inicio, controlador y vistas auxiliares. Guardar solo arrastres manuales; no guardar reajustes de tamaño ni al cerrar a bandeja.
-- [ ] Anclar arriba/derecha con margen visual, recordar monitor y ajustar temporalmente lo que no cabe. Restaurar la preferencia al regresar.
-- [ ] Cámara abajo/izquierda según su círculo visible; conservar la esquina al cambiar tamaño y al volver de pantalla completa. Mantener el contrato normalizado de posición con el compositor.
-- [ ] Migrar una vez las ubicaciones antiguas a las posiciones acordadas, conservando el resto del perfil y grabaciones.
-- [ ] Verificar geometría, monitores simulados, navegación real, arrastre, bandeja, reinicio, cámara y grabación/zoom. Compilar y ejecutar regresiones de los cambios anteriores.
-- [ ] Preparar versión 1.8.1 e instalador Windows x64; comprobar el paquete real y su contenido.
+- [x] Separar ubicaciones de Inicio, controlador y vistas auxiliares. Guardar solo arrastres manuales; no guardar reajustes de tamaño ni al cerrar a bandeja.
+- [x] Anclar arriba/derecha con margen visual, recordar monitor y ajustar temporalmente lo que no cabe. Restaurar la preferencia al regresar.
+- [x] Cámara abajo/izquierda según su círculo visible; conservar la esquina al cambiar tamaño y al volver de pantalla completa. Mantener el contrato normalizado de posición con el compositor.
+- [x] Migrar una vez las ubicaciones antiguas a las posiciones acordadas, conservando el resto del perfil y grabaciones.
+- [x] Verificar geometría, monitores simulados, navegación real, arrastre, bandeja, reinicio, cámara y grabación/zoom. Compilar y ejecutar regresiones de los cambios anteriores.
+- [x] Preparar versión 1.8.1 e instalador Windows x64; comprobar el paquete real y su contenido.
 - [ ] Integrar todos los commits aprobados en GitHub, publicar Release e instalador con SHA-256 y verificar la descarga pública.
 - [ ] Dejar la aplicación actualizada abierta con el perfil normal.
 
@@ -23,7 +23,7 @@ El conector GitHub confirma permisos de escritura; sus herramientas disponibles 
 
 ## Verificación y publicación
 
-Pendientes. No se tomaran capturas de la pantalla ni de la cámara personal. Los escenarios automatizados usarán perfiles aislados. La revisión es en el mismo contexto, no Goldfish independiente.
+Los resultados se registran abajo y la publicación se documentará en `PUBLICACION_1.8.1.md`. No se tomaron capturas de la pantalla ni de la cámara personal. Los escenarios automatizados usan perfiles aislados. La revisión es en el mismo contexto, no Goldfish independiente.
 
 ### Comprobaciones antes de empaquetar
 
@@ -35,3 +35,12 @@ Pendientes. No se tomaran capturas de la pantalla ni de la cámara personal. Los
 - Mutator: 19 mutaciones dirigidas a márgenes del panel y anclajes de cámara detectadas por las pruebas. Se añadieron casos de margen cero y las cuatro esquinas en un monitor de origen negativo. No es una puntuación de todo el proyecto.
 - Crapper: complejidad máxima 7 en el nuevo módulo puro; cobertura/CRAP no disponibles. Dryer: sin duplicados por encima de 0,8 en el módulo y gestor de ventanas.
 - Monitores desconectados y escala se validan con geometría simulada; no se ha conectado/desconectado físicamente otro monitor.
+
+### Paquete Windows
+
+- `npm run package:win` aprobada: TypeScript, interfaz, Electron y NSIS x64. Se conserva el aviso previo del tamaño del paquete JavaScript.
+- Instalador y ejecutable extraído identificados como 1.8.1. El `app.asar` extraído coincide por SHA-256 con la compilación: `462c7b5c35869476e51342904385db3f8c7a59cfd67d53599f6df1efa2a8db77`.
+- Prueba completa de posiciones aprobada también desde el ejecutable extraído: `test-results/positions-1797014325849/results.json`.
+- Tutorial de primer inicio y migración de perfil anterior aprobados con la aplicación empaquetada (`tests/onboarding.mjs`).
+- Catálogo desde el ejecutable extraído: seis vistas horizontales, los tres repartos verticales, Retrato y Cuadrado; fondos y encuadres independientes, temas claro/oscuro y panel adaptado aprobados. Cuatro MP4 exportados (Estudio, Vertical Seguir, Retrato y Cuadrado) mantienen geometría, máscaras, cortes, H264/AAC y audio sintético audible. Evidencia: `test-results/presentation-editor-1797014358680/results.json`.
+- Instalador y checksum cargados en borrador de Release; GitHub confirmó sus tamaños y SHA-256. Aún no se afirma publicación pública en este registro.
