@@ -12,8 +12,8 @@ Base `3d8c33e`, rama de trabajo `codex/posiciones-1.8.1`. El árbol rastreado es
 - [x] Migrar una vez las ubicaciones antiguas a las posiciones acordadas, conservando el resto del perfil y grabaciones.
 - [x] Verificar geometría, monitores simulados, navegación real, arrastre, bandeja, reinicio, cámara y grabación/zoom. Compilar y ejecutar regresiones de los cambios anteriores.
 - [x] Preparar versión 1.8.1 e instalador Windows x64; comprobar el paquete real y su contenido.
-- [ ] Integrar todos los commits aprobados en GitHub, publicar Release e instalador con SHA-256 y verificar la descarga pública.
-- [ ] Dejar la aplicación actualizada abierta con el perfil normal.
+- [x] Integrar todos los commits aprobados en GitHub, publicar Release e instalador con SHA-256 y verificar la descarga pública.
+- [x] Dejar la aplicación actualizada abierta con el perfil normal.
 
 ## Registro
 
@@ -43,4 +43,4 @@ Los resultados se registran abajo y la publicación se documentará en `PUBLICAC
 - Prueba completa de posiciones aprobada también desde el ejecutable extraído: `test-results/positions-1797014325849/results.json`.
 - Tutorial de primer inicio y migración de perfil anterior aprobados con la aplicación empaquetada (`tests/onboarding.mjs`).
 - Catálogo desde el ejecutable extraído: seis vistas horizontales, los tres repartos verticales, Retrato y Cuadrado; fondos y encuadres independientes, temas claro/oscuro y panel adaptado aprobados. Cuatro MP4 exportados (Estudio, Vertical Seguir, Retrato y Cuadrado) mantienen geometría, máscaras, cortes, H264/AAC y audio sintético audible. Evidencia: `test-results/presentation-editor-1797014358680/results.json`.
-- Instalador y checksum cargados en borrador de Release; GitHub confirmó sus tamaños y SHA-256. Aún no se afirma publicación pública en este registro.
+- Instalador y checksum cargados primero en borrador; GitHub confirmó sus tamaños y SHA-256. Después se publicó la Release y se descargaron ambos archivos sin autenticación, coincidiendo tamaño y hash. Registro final en `PUBLICACION_1.8.1.md`.
