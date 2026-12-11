@@ -7,7 +7,7 @@ type CardSize = { width: number; height: number };
 const steps = [
   { page: 'home', target: '[data-tour="source"]', placement: 'bottom', title: 'Primero, elige qué grabar', text: 'Puedes usar toda la pantalla, una ventana o marcar solamente un área para grabar.' },
   { page: 'home', target: '[data-tour="devices"]', placement: 'bottom', title: 'Comprueba tus dispositivos', text: 'Activa micrófono, cámara o audio del sistema según lo que necesites. El medidor confirma que tu voz llega bien.' },
-  { page: 'settings', target: '.settings-nav', placement: 'right', title: 'Aquí están los Ajustes', text: 'Desde aquí configuras audio, video, luz y fondo de cámara, teleprompter, almacenamiento, apariencia y tus atajos.' },
+  { page: 'settings', target: '.settings-nav', placement: 'right', title: 'Aquí están los Ajustes', text: 'Grabación reúne calidad y controles. Cámara, Audio, Teleprompter y Atajos tienen su propio acceso; en General eliges el tema y la carpeta de videos.' },
   { page: 'home', target: 'button.record-button[data-tour="record"]', placement: 'top', title: 'Empieza cuando estés listo', text: 'Aquí tienes el botón Iniciar grabación. Al pulsarlo comienza la cuenta regresiva; después podrás pausar, silenciar, usar zoom y abrir el teleprompter.' },
   { page: 'library', target: '.page-heading', placement: 'bottom', title: 'Después puedes editar', text: 'En Biblioteca abres una grabación para cortar tramos, capturar imágenes y exportar MP4 sin modificar el original.' }
 ] as const;

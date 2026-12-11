@@ -33,7 +33,7 @@ try {
   await bubble.locator('[data-camera-video-state="playing"]').waitFor();
   const initial = await cameraWindow(), requests = await page.evaluate(() => window.__cameraRequests);
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click();
-  await page.getByRole('heading', { name: 'Audio', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Grabación', exact: true }).waitFor();
   const inSettings = await cameraWindow();
   assert.equal(inSettings?.visible, true, 'La burbuja debe seguir visible al entrar a Ajustes.');
   assert.equal(inSettings.id, initial.id, 'Debe mantenerse la misma ventana de cámara.');

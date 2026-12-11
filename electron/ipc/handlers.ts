@@ -288,7 +288,7 @@ export function registerIPC() {
   });
   handle('layout', page => windows.layout(page, preferences.settings));
   handle('stage-layout', page => {
-    if (typeof page !== 'string' || !['home', 'settings', 'library', 'sources', 'preview', 'help', 'controller', 'controller-zoom', 'countdown'].includes(page)) throw new Error('Diseño inválido.');
+    if (typeof page !== 'string' || !['home', 'home-tutorial', 'settings', 'library', 'sources', 'preview', 'help', 'controller', 'controller-zoom', 'countdown'].includes(page)) throw new Error('Diseño inválido.');
     windows.stageLayout(page, preferences.settings);
   });
   handle('reveal-layout', () => windows.revealLayout());

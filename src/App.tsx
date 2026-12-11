@@ -17,7 +17,7 @@ import { transitionWindow } from './utils/window-transition';
 export default function App() {
   const [engine] = useState(() => new RecorderEngine());
   const state = useSyncExternalStore(engine.subscribe, engine.snapshot);
-  const [config, setConfig] = useState<Config | null>(null), [page, setPage] = useState('home'), [tab, setTab] = useState('audio');
+  const [config, setConfig] = useState<Config | null>(null), [page, setPage] = useState('home'), [tab, setTab] = useState('recording');
   const [source, setSource] = useState<Source | null>(null), [recording, setRecording] = useState<Recording | null>(null), [error, setError] = useState(''), [feedback, setFeedback] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
@@ -69,12 +69,12 @@ export default function App() {
   }
   function navigate(next: string) { void leaveReview(() => navigateNow(next)); }
   function navigateNow(next: string) {
-    const destination = next.startsWith('settings-') ? 'settings' : next;
-    const layout = active && destination !== 'settings' ? (['preparing', 'countdown'].includes(state.phase) ? 'countdown' : state.zoom > 100 ? 'controller-zoom' : 'controller') : destination;
+    const destination = next === 'tutorial-home' ? 'home' : next.startsWith('settings-') ? 'settings' : next;
+    const layout = active && destination !== 'settings' ? (['preparing', 'countdown'].includes(state.phase) ? 'countdown' : state.zoom > 100 ? 'controller-zoom' : 'controller') : next === 'tutorial-home' ? 'home-tutorial' : destination;
     return transitionWindow(layout, () => {
       setError(''); engine.clearError();
       if (next.startsWith('settings-')) { setTab(next.split('-')[1]); setPage('settings'); }
-      else { if (next === 'settings') setTab('audio'); setPage(next); }
+      else { if (next === 'settings') setTab('recording'); setPage(destination); }
     });
   }
   async function change(patch: Partial<Settings>) {
@@ -150,7 +150,7 @@ export default function App() {
   const problem = error || state.error || state.warning;
   const message = problem || feedback;
   if (!config) return <div className="app-shell loading"><BrandMark /><p>{error || 'Abriendo Tomixel…'}</p></div>;
-  return <div className={`app-shell ${active ? 'is-recording' : ''} ${['preparing', 'countdown'].includes(state.phase) ? 'countdown-shell' : ''}`}>
+  return <div className={`app-shell ${!active && page === 'home' ? 'home-shell' : ''} ${page === 'settings' ? 'settings-shell' : ''} ${active ? 'is-recording' : ''} ${['preparing', 'countdown'].includes(state.phase) ? 'countdown-shell' : ''}`}>
     {active && page !== 'settings' ? <Controller state={state} pause={() => engine.pause()} mic={() => engine.toggleMic()} camera={() => engine.toggleCamera()} zoom={() => engine.cycleZoom()} stop={stop} restart={restartRecording} settings={openRecordingSettings} skip={() => engine.skipCountdown()} teleprompter={() => void window.desktop.showTeleprompter().catch(report)} teleprompterAvailable={!!config.settings.teleprompterText.trim()} /> : <>
       {page === 'home' && <RecorderPanel config={config} state={state} source={source} change={p => void change(p)} navigate={navigate} start={() => void start()} />}
       {page === 'settings' && <SettingsScreen config={config} state={state} initialTab={tab} change={change} folder={() => void folder()} back={active ? closeRecordingSettings : () => navigate('home')} error={report} />}
@@ -160,6 +160,6 @@ export default function App() {
       {page === 'help' && <Help back={() => navigate('home')} navigate={navigate} version={config.version} tutorial={() => { navigate('home'); setShowTutorial(true); }} />}
     </>}
     {message && <div className={`notice ${!problem ? 'success-notice' : ''} ${active ? 'compact-notice' : ''}`} role={problem ? 'alert' : 'status'}>{problem ? <AlertCircle size={17} /> : <CircleCheck size={17} />}<span>{message}</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => { setError(''); setFeedback(''); engine.clearError(); }}><X size={15} /></button></div>}
-    {showTutorial && !active && <Tutorial navigate={navigate} finish={() => { navigate('home'); setShowTutorial(false); void change({ onboardingVersion: CURRENT_TUTORIAL_VERSION }); }} />}
+    {showTutorial && !active && <Tutorial navigate={next => navigate(next === 'home' ? 'tutorial-home' : next)} finish={() => { navigate('home'); setShowTutorial(false); void change({ onboardingVersion: CURRENT_TUTORIAL_VERSION }); }} />}
   </div>;
 }

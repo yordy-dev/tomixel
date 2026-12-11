@@ -6,6 +6,7 @@ import type { Settings } from '../../shared/types';
 
 export const devURL = !process.env.LOCAL_RECORDER_PACKAGED_TEST && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined;
 export const entry = path.join(__dirname, '../dist/index.html');
+const homeSize: [number, number] = [360, 480];
 export function trusted(url: string) {
   try { const u = new URL(url); return devURL ? u.origin === devURL : u.protocol === 'file:' && u.pathname === new URL(pathToFileURL(entry).href).pathname; } catch { return false; }
 }
@@ -102,10 +103,10 @@ export class Windows {
     return win;
   }
   open() {
-    this.main = this.create(360, 660);
+    this.main = this.create(...homeSize);
     const area = screen.getPrimaryDisplay().workArea;
-    const initial = this.positions.main || { x: area.x + area.width - 390, y: area.y + 38 };
-    const position = this.clampPosition(initial, 360, 660);
+    const initial = this.positions.main || { x: area.x + area.width - homeSize[0] - 30, y: area.y + 38 };
+    const position = this.clampPosition(initial, ...homeSize);
     this.main.setPosition(position.x, position.y);
     this.positions.main = position;
     this.savePositions();
@@ -220,7 +221,7 @@ export class Windows {
       this.pinOverlay(this.main);
       if (!this.mainHiddenByUser) { this.main.showInactive(); this.reinforceOverlay(this.main); } return;
     }
-    const sizes: Record<string, [number, number]> = { home: [360, 660], settings: [800, 700], library: [800, 700], sources: [800, 660], preview: [980, 820], help: [720, 700], controller: [450, 175], 'controller-zoom': [560, 475], countdown: [360, 300] };
+    const sizes: Record<string, [number, number]> = { home: homeSize, 'home-tutorial': [360, 560], settings: [800, 700], library: [800, 700], sources: [800, 660], preview: [980, 820], help: [720, 700], controller: [450, 175], 'controller-zoom': [560, 475], countdown: [360, 300] };
     const size = sizes[page]; if (!size) return;
     const controller = page.startsWith('controller');
     const nextMode: 'main' | 'controller' = controller ? 'controller' : 'main';
