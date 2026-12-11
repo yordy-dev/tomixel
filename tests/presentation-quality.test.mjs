@@ -13,8 +13,8 @@ test('Horizontal preview follows visible physical pixels, with bounded playback 
  assert.equal(previewRenderWidth('horizontal',960,2,true),1920);
  assert.equal(previewRenderWidth('horizontal',3840,1,true),2560);
  assert.equal(previewRenderWidth('horizontal',3840,1,false),3840);
- assert.equal(previewRenderWidth('vertical',600,2,true),720);
- assert.equal(previewRenderWidth('portrait',600,2,false),720);
+ assert.ok(previewRenderWidth('vertical',600,2,true)>=1200);
+ assert.ok(previewRenderWidth('portrait',600,2,false)>=1200);
 });
 test('Explicit resolution remains exact until conserving detail is enabled',()=>{
  for(const design of ['esencial','estudio','ambiente','ventanas','esquina','presentacion']){

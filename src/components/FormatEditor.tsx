@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState,type CSSProperties,type RefObject} from 'react';
 import {RectangleVertical,UserRound,X} from 'lucide-react';
 import {activeFraming,compactFormat,formatLayout,frameNames,withFraming,type EditorFormat,type EditorSources,type FrameMode} from '../../shared/reframe';
-import {presentationExportPlan} from '../../shared/presentation-quality';
+import {presentationDetailEnabled,presentationExportPlan,withPresentationDetail} from '../../shared/presentation-quality';
 import type {Settings} from '../../shared/types';
 import {Toggle} from './ui';
 import {backgroundCss,changeHorizontalDesign,cornersAllowed,defaultHorizontal,designBackground,horizontalDesigns,outputNames,outputRatios,presetBackground,type Background,type CameraPosition,type HorizontalLayout,type PresentationOutput,type Rect} from '../../shared/presentation';
@@ -74,17 +74,17 @@ function ReframedControls(props:ControlsProps) {
 }
 const choices:Exclude<PresentationOutput,'original'>[]=['horizontal','vertical','portrait','square'];
 type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean;source:EditorSources|null;resolution:Settings['captureResolution']};
-function HorizontalQuality({value,change,source,resolution}:MenuProps) {
-  if(value.output!=='horizontal'||!source)return null;
-  const h=value.horizontal||defaultHorizontal(),plan=presentationExportPlan(value,resolution,source);
-  return <div className="format-export-quality"><div><span>Nitidez del MP4<small>Conservar detalle de pantalla</small></span><Toggle checked={!!h.preserveDetail} onChange={preserveDetail=>change({...value,horizontal:{...h,preserveDetail}})} label="Conservar detalle de pantalla"/></div><p>Salida: <strong>{plan.width} × {plan.height}</strong>{plan.width!==plan.requestedWidth?` · Resolución elegida: ${plan.requestedWidth} × ${plan.requestedHeight}`:''}</p>{h.preserveDetail&&<small>{plan.limited?'Límite 4K: la pantalla aún se reduce. ':'Mayor resolución cuando hace falta. '}Puede tardar más y generar archivos más grandes.</small>}</div>;
+function ExportQuality({value,change,source,resolution}:MenuProps) {
+  if(value.output==='original'||!source)return null;
+  const enabled=presentationDetailEnabled(value),plan=presentationExportPlan(value,resolution,source);
+  return <div className="format-export-quality"><div><span>Nitidez del MP4<small>Conservar detalle de pantalla</small></span><Toggle checked={enabled} onChange={preserveDetail=>change(withPresentationDetail(value,preserveDetail))} label="Conservar detalle de pantalla"/></div><p>Salida: <strong>{plan.width} × {plan.height}</strong>{plan.width!==plan.requestedWidth?` · Resolución elegida: ${plan.requestedWidth} × ${plan.requestedHeight}`:''}</p>{enabled&&<small>{plan.limited?'Límite de resolución: la pantalla aún se reduce. ':'Mayor resolución cuando hace falta. '}Puede tardar más y generar archivos más grandes.</small>}</div>;
 }
 function OutputChoices({value,change,available}:MenuProps) {return <div className="format-output-choices" role="group" aria-label="Formato de salida">{choices.map(output=>{const ratio=outputRatios[output];return <button key={output} aria-label={`${outputNames[output]} ${ratio[0]}:${ratio[1]}`} aria-pressed={output===value.output||output==='horizontal'&&value.output==='original'} disabled={!available&&output!=='horizontal'} onClick={()=>change({...value,output:available?output:'original'})}><span className="format-ratio-shape" style={{aspectRatio:`${ratio[0]}/${ratio[1]}`}}/><span>{outputNames[output]}<small>{ratio[0]}:{ratio[1]}</small></span></button>;})}</div>;}
 function FormatFields(props:MenuProps) {
   const {value,change,available,disabled,tracking}=props,horizontal=value.output==='original'||value.output==='horizontal';
   return <fieldset className="format-fields" disabled={disabled}><OutputChoices {...props}/>
     {!available?<p className="format-note">Para separar cámara y pantalla, graba una toma nueva con cámara activada. Esta grabación conserva el original.</p>:horizontal?<HorizontalControls value={value} change={change} tracking={tracking}/>:<ReframedControls value={value} change={change} tracking={tracking}/>}
-    <HorizontalQuality {...props}/>
+    <ExportQuality {...props}/>
     {value.output==='original'&&available&&<p className="format-note">Elige un diseño o conserva tu grabación original.</p>}
     {value.output!=='original'&&<><button className="text-button format-original" onClick={()=>change({...value,output:'original'})}>Usar original</button><p className="format-note">El original conserva el zoom y los marcos grabados.</p></>}
   </fieldset>;

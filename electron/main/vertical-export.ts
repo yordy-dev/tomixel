@@ -2,6 +2,7 @@ import { fillRect, formatLayout,frameSegments, framingAt, verticalSize, type Edi
 import type { CutRange } from '../../shared/types';
 
 const number = (v: number) => Number(v.toFixed(6)).toString();
+const sampling=':flags=lanczos+accurate_rnd+full_chroma_int';
 export function cropCommands(meta: ReframeSources, edit: EditorFormat, outputWidth: number) {
   const size = formatLayout(edit,outputWidth).screen, sw = Math.round(meta.screen.width*meta.crop.width), sh = Math.round(meta.screen.height*meta.crop.height);
   const rect = fillRect(sw,sh,size.width,size.height,{x:.5,y:.5}), times = new Set([0,meta.duration]);
@@ -25,10 +26,10 @@ export function verticalGraph(meta: ReframeSources, edit: EditorFormat, width: n
   const r=fillRect(sw,sh,size.width,size.screenHeight,{x:.5,y:.5}),end=number(meta.duration),opacity=1-framingAt(edit,meta.cursor,0,meta.duration).fit;
   const filters=[
     `[1:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},crop=${sw}:${sh}:${sx}:${sy}:exact=1,split=2[sfill][sfit]`,
-    `[sfill]sendcmd=f=cursor.cmd,crop@view=${number(r.width)}:${number(r.height)}:exact=1,scale=${size.width}:${size.screenHeight},setsar=1[fill]`,
-    `[sfit]scale=${size.width}:${size.screenHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${size.width}:${size.screenHeight}:(ow-iw)/2:(oh-ih)/2:color=0x171a1f,setsar=1[fit]`,
+    `[sfill]sendcmd=f=cursor.cmd,crop@view=${number(r.width)}:${number(r.height)}:exact=1,scale=${size.width}:${size.screenHeight}${sampling},setsar=1[fill]`,
+    `[sfit]scale=${size.width}:${size.screenHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2${sampling},pad=${size.width}:${size.screenHeight}:(ow-iw)/2:(oh-ih)/2:color=0x171a1f,setsar=1[fit]`,
     `[fill][fit]blend@layout=all_mode=normal:all_opacity=${opacity}:shortest=1[screen]`,
-    `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${size.width}:${size.cameraHeight}:force_original_aspect_ratio=increase,crop=${size.width}:${size.cameraHeight},setsar=1[camera]`,
+    `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${size.width}:${size.cameraHeight}:force_original_aspect_ratio=increase${sampling},crop=${size.width}:${size.cameraHeight},setsar=1[camera]`,
     '[camera][screen]vstack=shortest=1[vertical]'
   ];
   return trimComposition(filters,segments,audio,audioFilter);

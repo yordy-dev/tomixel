@@ -4,8 +4,8 @@ export interface Point { x: number; y: number }
 export interface CursorSample extends Point { time: number }
 export interface FrameRange { id: string; start: number; end: number; mode: FrameMode; center: Point }
 export interface FramingProfile { base: FrameMode; ranges: FrameRange[] }
-export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background }
-export interface EditorFormat extends FramingProfile { output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background }
+export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background; preserveDetail?:boolean }
+export interface EditorFormat extends FramingProfile { output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
 export interface ReframeSources {
   version: 1; duration: number; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
@@ -38,6 +38,7 @@ export function normalizeFormat(input: unknown, duration: number): EditorFormat 
   if(value.horizontal!==undefined||value.output==='horizontal')result.horizontal=normalizeHorizontal(value.horizontal);
   for(const output of ['portrait','square'] as const)if(value[output]!==undefined||value.output===output)result[output]=normalizeCompact(value[output],output,duration);
   if(value.verticalBackground!==undefined)result.verticalBackground=normalizeBackground(value.verticalBackground);
+  if(value.verticalPreserveDetail!==undefined){validateDetail(value.verticalPreserveDetail);result.verticalPreserveDetail=value.verticalPreserveDetail;}
   return result;
 }
 export function compactFormat(edit:EditorFormat,output:'portrait'|'square'):CompactFormat { return edit[output]||{base:'fit',ranges:[],composition:'split',position:'bottom-left',background:presetBackground(output==='portrait'?'tiza':'plata')}; }
@@ -45,8 +46,10 @@ function normalizeCompact(input:unknown,output:'portrait'|'square',duration:numb
   if(input===undefined)return compactFormat(defaultFormat(),output);const c=input as CompactFormat;
   if(!c||!mode(c.base)||!Array.isArray(c.ranges)||c.ranges.length>100||!['split','bubble'].includes(c.composition))throw new Error('La composición no es válida.');
   const ranges=c.ranges.map(r=>parseFrameRange(r,duration)).sort((a,b)=>a.start-b.start);validateOrdering(ranges);
-  return {base:c.base,ranges,composition:c.composition,position:normalizePosition(c.position),background:normalizeBackground(c.background)};
+  if(c.preserveDetail!==undefined)validateDetail(c.preserveDetail);
+  return {base:c.base,ranges,composition:c.composition,position:normalizePosition(c.position),background:normalizeBackground(c.background),...(c.preserveDetail!==undefined?{preserveDetail:c.preserveDetail}:{})};
 }
+function validateDetail(value:unknown){if(typeof value!=='boolean')throw new Error('La opción de nitidez no es válida.');}
 export function activeFraming(edit:EditorFormat):FramingProfile { return edit.output==='portrait'||edit.output==='square'?compactFormat(edit,edit.output):edit; }
 export function withFraming(edit:EditorFormat,patch:Partial<FramingProfile>):EditorFormat {
   return edit.output==='portrait'||edit.output==='square'?{...edit,[edit.output]:{...compactFormat(edit,edit.output),...patch}}:{...edit,...patch};

@@ -25,7 +25,7 @@ export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:nu
   const layout=formatLayout(edit,width),screen=layout.screen,camera=layout.camera,fps=Math.min(60,Math.max(1,meta.fps||30)),end=num(meta.duration);
   const sw=Math.round(meta.screen.width*meta.crop.width),sh=Math.round(meta.screen.height*meta.crop.height),sx=Math.round(meta.screen.width*meta.crop.x),sy=Math.round(meta.screen.height*meta.crop.y);
   const rect=fillRect(sw,sh,screen.width,screen.height,{x:.5,y:.5}),opacity=1-exportFramingAt(edit,meta,0).fit;
-  const sampling=edit.output==='horizontal'?':flags=lanczos+accurate_rnd+full_chroma_int':'';
+  const sampling=':flags=lanczos+accurate_rnd+full_chroma_int';
   const filters=[
     `[1:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},crop=${sw}:${sh}:${sx}:${sy}:exact=1,split=2[sfill][sfit]`,
     `[3:v]setpts=PTS-STARTPTS,trim=duration=${end},split=2[base][fitcanvas]`,
