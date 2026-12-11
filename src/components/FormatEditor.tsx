@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState,type CSSProperties,type RefObject} from 'react';
 import {RectangleVertical,UserRound,X} from 'lucide-react';
 import {activeFraming,compactFormat,formatLayout,frameNames,withFraming,type EditorFormat,type EditorSources,type FrameMode} from '../../shared/reframe';
-import {presentationDetailEnabled,presentationExportPlan,withPresentationDetail} from '../../shared/presentation-quality';
+import {presentationExportPlan} from '../../shared/presentation-quality';
 import type {Settings} from '../../shared/types';
-import {Toggle} from './ui';
 import {backgroundCss,changeHorizontalDesign,cornersAllowed,defaultHorizontal,designBackground,horizontalDesigns,outputNames,outputRatios,presetBackground,type Background,type CameraPosition,type HorizontalLayout,type PresentationOutput,type Rect} from '../../shared/presentation';
 import {GradientEditor} from './GradientEditor';
 import '../presentation.css';
@@ -49,14 +48,14 @@ function HorizontalControls({value,change}:ControlsProps) {
 }
 function CompactChoices({value,change}:ControlsProps) {
   if(value.output!=='portrait'&&value.output!=='square')return null;const output=value.output,c=compactFormat(value,output),share=output==='portrait'?40:50;
-  return <><span className="format-label">Diseño</span><div className="format-compositions">{(['split','bubble'] as const).map(composition=>{const edit={...value,[output]:{...c,composition}};return <button key={composition} aria-label={composition==='split'?'Cámara y pantalla':'Pantalla protagonista'} aria-pressed={c.composition===composition} onClick={()=>change(edit)}><LayoutMiniature format={edit}/><span>{composition==='split'?'Cámara y pantalla':'Pantalla protagonista'}<small>{composition==='split'?`Reparto ${share} / ${100-share}`:'Cámara circular'}</small></span></button>;})}</div></>;
+  return <><span className="format-label">Diseño</span><div className="format-catalog format-reframed-designs">{(['split','bubble'] as const).map(composition=>{const edit={...value,[output]:{...c,composition}};return <button key={composition} aria-label={composition==='split'?'Cámara y pantalla':'Pantalla protagonista'} aria-pressed={c.composition===composition} onClick={()=>change(edit)}><LayoutMiniature format={edit}/><span>{composition==='split'?'Cámara y pantalla':'Pantalla protagonista'}<small>{composition==='split'?`${share} / ${100-share}`:'Cámara circular'}</small></span></button>;})}</div></>;
 }
 function compactOutput(value:EditorFormat) {return value.output==='portrait'||value.output==='square'?value.output:null;}
 function reframedBackground(value:EditorFormat) {const output=compactOutput(value);return output?compactFormat(value,output).background:value.verticalBackground||presetBackground('grafito');}
 function withBackground(value:EditorFormat,background:Background):EditorFormat {const output=compactOutput(value);return output?{...value,[output]:{...compactFormat(value,output),background}}:{...value,verticalBackground:background};}
 function VerticalRatios({value,change}:ControlsProps) {
   if(value.output!=='vertical')return null;
-  return <><span className="format-label">Diseño</span><div className="format-catalog format-vertical-designs" role="group" aria-label="Diseños de Vertical">{([30,40,50] as const).map(share=><button key={share} aria-label={`${share} / ${100-share}`} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}><LayoutMiniature format={{...value,cameraShare:share}}/><span>{share} / {100-share}</span></button>)}</div></>;
+  return <><span className="format-label">Diseño</span><div className="format-catalog format-reframed-designs" role="group" aria-label="Diseños de Vertical">{([30,40,50] as const).map(share=><button key={share} aria-label={`${share} / ${100-share}`} aria-pressed={value.cameraShare===share} onClick={()=>change({...value,cameraShare:share})}><LayoutMiniature format={{...value,cameraShare:share}}/><span>{share} / {100-share}</span></button>)}</div></>;
 }
 function CompactPosition({value,change}:ControlsProps) {
   const output=compactOutput(value);if(!output)return null;const compact=compactFormat(value,output);if(compact.composition!=='bubble')return null;
@@ -74,17 +73,17 @@ function ReframedControls(props:ControlsProps) {
 }
 const choices:Exclude<PresentationOutput,'original'>[]=['horizontal','vertical','portrait','square'];
 type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean;source:EditorSources|null;resolution:Settings['captureResolution']};
-function ExportQuality({value,change,source,resolution}:MenuProps) {
+function ExportSize({value,source,resolution}:MenuProps) {
   if(value.output==='original'||!source)return null;
-  const enabled=presentationDetailEnabled(value),plan=presentationExportPlan(value,resolution,source);
-  return <div className="format-export-quality"><div><span>Nitidez del MP4<small>Conservar detalle de pantalla</small></span><Toggle checked={enabled} onChange={preserveDetail=>change(withPresentationDetail(value,preserveDetail))} label="Conservar detalle de pantalla"/></div><p>Salida: <strong>{plan.width} × {plan.height}</strong>{plan.width!==plan.requestedWidth?` · Resolución elegida: ${plan.requestedWidth} × ${plan.requestedHeight}`:''}</p>{enabled&&<small>{plan.limited?'Límite de resolución: la pantalla aún se reduce. ':'Mayor resolución cuando hace falta. '}Puede tardar más y generar archivos más grandes.</small>}</div>;
+  const plan=presentationExportPlan(value,resolution,source);
+  return <div className="format-export-quality"><span>Salida MP4</span><strong>{plan.width} × {plan.height}</strong></div>;
 }
 function OutputChoices({value,change,available}:MenuProps) {return <div className="format-output-choices" role="group" aria-label="Formato de salida">{choices.map(output=>{const ratio=outputRatios[output];return <button key={output} aria-label={`${outputNames[output]} ${ratio[0]}:${ratio[1]}`} aria-pressed={output===value.output||output==='horizontal'&&value.output==='original'} disabled={!available&&output!=='horizontal'} onClick={()=>change({...value,output:available?output:'original'})}><span className="format-ratio-shape" style={{aspectRatio:`${ratio[0]}/${ratio[1]}`}}/><span>{outputNames[output]}<small>{ratio[0]}:{ratio[1]}</small></span></button>;})}</div>;}
 function FormatFields(props:MenuProps) {
   const {value,change,available,disabled,tracking}=props,horizontal=value.output==='original'||value.output==='horizontal';
   return <fieldset className="format-fields" disabled={disabled}><OutputChoices {...props}/>
     {!available?<p className="format-note">Para separar cámara y pantalla, graba una toma nueva con cámara activada. Esta grabación conserva el original.</p>:horizontal?<HorizontalControls value={value} change={change} tracking={tracking}/>:<ReframedControls value={value} change={change} tracking={tracking}/>}
-    <ExportQuality {...props}/>
+    <ExportSize {...props}/>
     {value.output==='original'&&available&&<p className="format-note">Elige un diseño o conserva tu grabación original.</p>}
     {value.output!=='original'&&<><button className="text-button format-original" onClick={()=>change({...value,output:'original'})}>Usar original</button><p className="format-note">El original conserva el zoom y los marcos grabados.</p></>}
   </fieldset>;

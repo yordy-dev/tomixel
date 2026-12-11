@@ -63,8 +63,8 @@ try{
   assert.ok(preview.after>preview.before+.5,JSON.stringify({name:item.name,...preview}));results.preview.push({name:item.name,...preview});
   for(const mode of ['before','after','detail','fixed','follow']){
    const settings=await page.evaluate(({edit,mode})=>{
-    const f=mode==='detail'?window.Quality.withPresentationDetail(edit,true):['fixed','follow'].includes(mode)?window.Model.withFraming(edit,{base:mode}):edit;
-    return {edit:f,plan:window.Quality.presentationExportPlan(f,'1080p',window.fixture.meta)};
+    const f=['fixed','follow'].includes(mode)?window.Model.withFraming(edit,{base:mode}):edit;
+    return {edit:f,plan:['before','after'].includes(mode)?window.Model.formatLayout(f,1080):window.Quality.presentationExportPlan(f,'1080p',window.fixture.meta)};
    },{edit:item.edit,mode});
    const edit=settings.edit,width=settings.plan.width,dir=path.join(output,`${item.name}-${mode}`);await fs.mkdir(dir,{recursive:true});
    const assets=await page.evaluate(async({edit,width})=>{const assets=await window.Paint.makePresentationAssets(edit,width);return Object.fromEntries(Object.entries(assets).map(([k,v])=>[k,v instanceof ArrayBuffer?Array.from(new Uint8Array(v)):v]));},{edit,width});
@@ -102,22 +102,22 @@ try{
  app=await electron.launch({args:['.'],env,chromiumSandbox:true});page=await app.firstWindow();page.setDefaultTimeout(30000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Nitidez compacta',exact:true}).click();await page.locator('.editor-loading').waitFor({state:'hidden'});
  await page.evaluate(()=>Object.defineProperty(window,'devicePixelRatio',{value:2,configurable:true}));
- for(const [outputName,key]of [['Vertical 9:16','vertical'],['Retrato 4:5','portrait'],['Cuadrado 1:1','square']]){
+ for(const [outputName,key]of [['Horizontal 16:9','horizontal'],['Vertical 9:16','vertical'],['Retrato 4:5','portrait'],['Cuadrado 1:1','square']]){
   await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('button',{name:outputName,exact:true}).click();
-  const toggle=page.getByRole('switch',{name:'Conservar detalle de pantalla'});assert.equal(await toggle.getAttribute('aria-checked'),'false');await toggle.click();
-  await page.waitForFunction(async key=>{const f=(await window.desktop.library())[0]?.format;return key==='vertical'?f?.verticalPreserveDetail:f?.[key]?.preserveDetail;},key);
+  if(key==='horizontal')await page.getByRole('button',{name:'Estudio',exact:true}).click();
+  assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);
   await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
   await page.locator('.editor-player').evaluate(e=>e.requestFullscreen());await page.waitForFunction(()=>{const c=document.querySelector('.vertical-preview-canvas');return c.width>720&&c.getContext('2d').imageSmoothingQuality==='high';});
   const canvas=await page.locator('.vertical-preview-canvas').evaluate(c=>({width:c.width,height:c.height,cssWidth:c.clientWidth,cssHeight:c.clientHeight}));
-  const ratio=key==='vertical'?9/16:key==='portrait'?4/5:1;assert.ok(Math.abs(canvas.width/canvas.height-ratio)<.001);assert.ok(Math.abs(canvas.cssWidth/canvas.cssHeight-ratio)<.001);assert.ok(canvas.width*canvas.height<=3840*2160);
+  const ratio=key==='horizontal'?16/9:key==='vertical'?9/16:key==='portrait'?4/5:1;assert.ok(Math.abs(canvas.width/canvas.height-ratio)<.001);assert.ok(Math.abs(canvas.cssWidth/canvas.cssHeight-ratio)<.001);assert.ok(canvas.width*canvas.height<=3840*2160);
   await page.locator('.final-video').evaluate(v=>v.play());await page.waitForFunction(()=>document.querySelector('.final-video').currentTime>.4);await page.locator('.final-video').evaluate(v=>v.pause());await page.evaluate(()=>document.exitFullscreen());
   const file=path.join(output,`ui-${key}.mp4`);await app.evaluate(({dialog},file)=>dialog.showSaveDialog=async()=>({canceled:false,filePath:file}),file);
   await page.getByRole('button',{name:'Descargar MP4',exact:true}).click();await page.getByText(/MP4 exportado:/).waitFor({timeout:120000});
   const info=spawnSync(ffmpeg,['-hide_banner','-i',file],{encoding:'utf8',windowsHide:true}).stderr;assert.match(info,/Audio: aac/);
-  const dimensions=/Video: h264[^\n]*? (\d{3,4})x(\d{3,4})/.exec(info);assert.ok(dimensions,info);assert.ok(Number(dimensions[1])>1080,'The real editor must export with the enabled detail resolution');
+  const dimensions=/Video: h264[^\n]*? (\d{3,4})x(\d{3,4})/.exec(info);assert.ok(dimensions,info);assert.ok(Number(dimensions[1])>(key==='horizontal'?1920:1080),'The real editor must preserve detail automatically');
   results.runtime.push({key,canvas,file,exportSize:[Number(dimensions[1]),Number(dimensions[2])]});
  }
  await page.getByRole('button',{name:'Volver',exact:true}).click();await page.getByRole('button',{name:'Reproducir Nitidez compacta',exact:true}).click();await page.getByRole('button',{name:'Formato',exact:true}).click();
- for(const name of ['Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).getAttribute('aria-checked'),'true');}
+ for(const name of ['Horizontal 16:9','Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);}
  assert.deepEqual(errors,[]);results.passed=true;await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS compact clarity and editor:',output);
 }finally{if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}}

@@ -20,39 +20,38 @@ test('Compact preview follows physical pixels and respects the same area and lon
   }
  }
 });
-test('Each compact layout has independent persistent detail without changing composition or framing',()=>{
- assert.equal(quality.presentationDetailEnabled({...defaultFormat(),verticalPreserveDetail:true,horizontal:{preserveDetail:true}}),false,'Original must ignore detail flags retained for other outputs');
+test('Automatic compact detail ignores old switches without changing saved composition or framing',()=>{
  for(const edit of cases){
-  const enabled=quality.withPresentationDetail(edit,true),saved=normalizeFormat(enabled,4);
-  assert.equal(quality.presentationDetailEnabled(saved),true);
-  assert.deepEqual(formatLayout(enabled,1080),formatLayout(edit,1080));
-  assert.equal(quality.presentationDetailEnabled({...enabled,output:'horizontal'}),false);
-  const other=edit.output==='vertical'?'portrait':'vertical';
-  assert.equal(quality.presentationDetailEnabled({...enabled,output:other}),false);
-  assert.equal(quality.presentationDetailEnabled(quality.withPresentationDetail(saved,false)),false);
+  const plan=quality.presentationExportPlan(edit,'1080p',source);
+  for(const legacy of [false,true]){
+   const old={...edit,verticalPreserveDetail:legacy,...(edit.output==='vertical'?{}:{[edit.output]:{...edit[edit.output],preserveDetail:legacy}})},saved=normalizeFormat(old,4);
+   assert.deepEqual(quality.presentationExportPlan(saved,'1080p',source),plan,'Old switches must not disable automatic detail');
+   assert.deepEqual(formatLayout(saved,1080),formatLayout(edit,1080));
+  }
  }
  assert.throws(()=>normalizeFormat({...defaultFormat(),verticalPreserveDetail:'true'},4));
  for(const output of ['portrait','square'])assert.throws(()=>normalizeFormat({...defaultFormat(),output,[output]:{...compactFormat(defaultFormat(),output),preserveDetail:'true'}},4));
 });
-test('Detail preserves source pixels in fit, avoids pointless enlargement in fill, and includes fit intervals',()=>{
+test('Automatic detail preserves source pixels in fit and includes fit intervals without needless fill enlargement',()=>{
  for(const edit of cases){
-  const normal=quality.presentationExportPlan(edit,'1080p',source);assert.equal(normal.width,1080);
-  const enabled=quality.withPresentationDetail(edit,true),plan=quality.presentationExportPlan(enabled,'1080p',source),layout=formatLayout(enabled,plan.width);
+  const plan=quality.presentationExportPlan(edit,'1080p',source),layout=formatLayout(edit,plan.width);
   assert.ok(Math.min(layout.screen.width/1920,layout.screen.height/1080)>=1,JSON.stringify({edit,plan}));
   assert.ok(plan.width*plan.height<=3840*2160);assert.equal(plan.limited,false);
-  const fill=withFraming(enabled,{base:'follow'}),filled=quality.presentationExportPlan(fill,'1080p',source);
+  const fill=withFraming(edit,{base:'follow'}),filled=quality.presentationExportPlan(fill,'1080p',source);
   assert.ok(filled.width<=plan.width);
   const mixed=withFraming(fill,{ranges:[{id:'fit',start:1,end:2,mode:'fit',center:{x:.5,y:.5}}]});
   assert.equal(quality.presentationExportPlan(mixed,'1080p',source).width,plan.width);
  }
+ assert.equal(quality.presentationExportPlan(cases[0],'1080p',{...source,screen:{width:640,height:360}}).width,1080);
+ assert.equal(quality.presentationExportPlan(cases[0],'1080p').width,1080,'Missing sources must retain the requested dimensions');
 });
 test('Compact detail respects crops, 4K budgets and explicit native resolution',()=>{
  for(const edit of cases){
-  const enabled=quality.withPresentationDetail(edit,true),huge={...source,screen:{width:7680,height:4320}};
-  const limited=quality.presentationExportPlan(enabled,'1080p',huge);assert.equal(limited.limited,true);
+  const huge={...source,screen:{width:7680,height:4320}};
+  const limited=quality.presentationExportPlan(edit,'1080p',huge);assert.equal(limited.limited,true);
   assert.ok(limited.width*limited.height<=3840*2160);assert.ok(Math.max(limited.width,limited.height)<=3840);
-  const native=quality.presentationExportPlan(enabled,'native',huge),original=quality.presentationExportPlan(edit,'native',huge);assert.equal(native.width,original.width);assert.equal(native.height,original.height);
+  const native=quality.presentationExportPlan(edit,'native',huge);assert.equal(native.requestedWidth,native.width);assert.equal(native.requestedHeight,native.height);
   const crop={...source,crop:{x:.25,y:.25,width:.5,height:.5}};
-  assert.ok(quality.presentationExportPlan(enabled,'1080p',crop).width<=quality.presentationExportPlan(enabled,'1080p',source).width);
+  assert.ok(quality.presentationExportPlan(edit,'1080p',crop).width<=quality.presentationExportPlan(edit,'1080p',source).width);
  }
 });

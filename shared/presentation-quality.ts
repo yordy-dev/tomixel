@@ -1,5 +1,5 @@
-import {activeFraming,compactFormat,formatLayout,type EditorFormat,type ReframeSources} from './reframe';
-import {defaultHorizontal,exportPresentationWidth,outputRatios,outputSize,type PresentationOutput} from './presentation';
+import {activeFraming,formatLayout,type EditorFormat,type ReframeSources} from './reframe';
+import {exportPresentationWidth,outputRatios,outputSize,type PresentationOutput} from './presentation';
 
 type Source=Pick<ReframeSources,'screen'|'crop'>;
 function widthBudget(output:PresentationOutput,playing:boolean) {
@@ -12,18 +12,6 @@ export function previewRenderWidth(output:PresentationOutput,visibleWidth:number
   const minimum=output==='horizontal'?320:720;
   return Math.min(widthBudget(output,playing),Math.ceil(Math.max(minimum,physical)/step)*step);
 }
-export function presentationDetailEnabled(edit:EditorFormat) {
-  if(edit.output==='horizontal')return !!edit.horizontal?.preserveDetail;
-  if(edit.output==='vertical')return !!edit.verticalPreserveDetail;
-  if(edit.output==='portrait'||edit.output==='square')return !!edit[edit.output]?.preserveDetail;
-  return false;
-}
-export function withPresentationDetail(edit:EditorFormat,preserveDetail:boolean):EditorFormat {
-  if(edit.output==='horizontal')return {...edit,horizontal:{...(edit.horizontal||defaultHorizontal()),preserveDetail}};
-  if(edit.output==='vertical')return {...edit,verticalPreserveDetail:preserveDetail};
-  if(edit.output==='portrait'||edit.output==='square')return {...edit,[edit.output]:{...compactFormat(edit,edit.output),preserveDetail}};
-  return edit;
-}
 function sourceScale(edit:EditorFormat,width:number,source:Source) {
   const target=formatLayout(edit,width).screen,profile=activeFraming(edit);
   const fit=edit.output==='horizontal'||profile.base==='fit'||profile.ranges.some(range=>range.mode==='fit');
@@ -32,7 +20,7 @@ function sourceScale(edit:EditorFormat,width:number,source:Source) {
 }
 export function presentationExportPlan(edit:EditorFormat,resolution:string,source?:Source) {
   const requested=outputSize(exportPresentationWidth(resolution,edit.output,source?.screen),edit.output);
-  const detail=presentationDetailEnabled(edit)?source:undefined;
+  const detail=edit.output==='original'?undefined:source;
   let width=requested.width;
   if(detail){
     const step=outputRatios[edit.output==='original'?'horizontal':edit.output][0]*2;

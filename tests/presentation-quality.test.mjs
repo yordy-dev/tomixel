@@ -16,11 +16,11 @@ test('Horizontal preview follows visible physical pixels, with bounded playback 
  assert.ok(previewRenderWidth('vertical',600,2,true)>=1200);
  assert.ok(previewRenderWidth('portrait',600,2,false)>=1200);
 });
-test('Explicit resolution remains exact until conserving detail is enabled',()=>{
+test('Horizontal export automatically retains source detail regardless of legacy switches',()=>{
  for(const design of ['esencial','estudio','ambiente','ventanas','esquina','presentacion']){
   const edit=horizontal(design),plan=presentationExportPlan(edit,'1080p',source);
-  assert.equal(plan.width,1920);assert.equal(plan.height,1080);
   const detailed=horizontal(design,true),native=presentationExportPlan(detailed,'1080p',source),layout=formatLayout(detailed,native.width);
+  assert.deepEqual(plan,native,'A saved false switch must not reduce clarity');
   assert.ok(native.width>=1920&&native.width<=3840);assert.equal(native.width/native.height,16/9);
   assert.ok(Math.min(layout.screen.width/1920,layout.screen.height/1080)>=1,design);
  }
@@ -32,12 +32,14 @@ test('Detail calculation respects cropped/ultrawide sources and exposes the 4K l
  const large=presentationExportPlan(edit,'1080p',{...source,screen:{width:3840,height:2160}});assert.equal(large.width,3840);assert.equal(large.limited,true);
  const wide=presentationExportPlan(edit,'1080p',{...source,screen:{width:3440,height:1440}});assert.equal(wide.limited,true);
  const tall=presentationExportPlan(edit,'1080p',{...source,screen:{width:1080,height:1920}});assert.equal(tall.width,3840);assert.equal(tall.limited,true);
- assert.equal(presentationExportPlan({...edit,output:'vertical'},'1080p',source).width,1080);
+ assert.equal(presentationExportPlan({...edit,output:'vertical'},'1080p',source).width,1926);
 });
-test('Old drafts remain valid, opt-in detail persists and malformed values are rejected',()=>{
+test('Old drafts stay valid, invalid legacy flags are rejected and Original keeps its requested resolution',()=>{
  const old=horizontal('estudio');delete old.horizontal.preserveDetail;
  assert.equal(normalizeFormat(old,6).horizontal.preserveDetail,undefined);
  assert.equal(presentationExportPlan({...defaultFormat(),output:'horizontal'},'1080p',source).width,1920);
  assert.equal(normalizeFormat(horizontal('estudio',true),6).horizontal.preserveDetail,true);
  assert.throws(()=>normalizeFormat({...old,horizontal:{...old.horizontal,preserveDetail:'yes'}},6));
+ const original={...defaultFormat(),verticalPreserveDetail:true};
+ assert.deepEqual(presentationExportPlan(original,'1080p',{...source,screen:{width:7680,height:4320}}),presentationExportPlan(defaultFormat(),'1080p'));
 });

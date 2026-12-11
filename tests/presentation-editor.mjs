@@ -61,9 +61,21 @@ try {
    await app.evaluate(({BrowserWindow},width)=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setMinimumSize(320,400);w.setSize(width,736);},width);
    await openMenu();const bounds=await page.locator('.format-popover').evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight};});
    assert.ok(bounds.left>=0&&bounds.right<=bounds.width+1&&bounds.top>=0&&bounds.bottom<=bounds.height+1,JSON.stringify(bounds));
-   for(const theme of ['light','dark']){await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await choose('Cuadrado 1:1');await choose('Pantalla protagonista');await choose('Vertical 9:16');}
+   for(const theme of ['light','dark']){
+     await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await choose('Cuadrado 1:1');await choose('Pantalla protagonista');
+     const sizes=[];
+     for(const name of ['Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){
+       await choose(name);assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);
+       const cards=await page.locator('.format-reframed-designs > button').evaluateAll(items=>items.map(el=>{
+         const r=el.getBoundingClientRect(),image=el.querySelector('.format-miniature').getBoundingClientRect();
+         return {width:r.width,height:r.height,imageHeight:image.height,fits:el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight};
+       }));
+       assert.equal(cards.length,name==='Vertical 9:16'?3:2);sizes.push(...cards);
+     }
+     assert.ok(sizes.every(s=>Math.abs(s.width-sizes[0].width)<1&&Math.abs(s.height-sizes[0].height)<1&&s.height>=100&&s.height<=120&&s.imageHeight>=50&&s.imageHeight<=64&&s.fits),JSON.stringify({width,theme,sizes}));
+   }
  }
- results.push('native popup at 360/736/1024 in light/dark');
+ results.push('native popup and equal intermediate compact cards at 360/736/1024 in light/dark; no clarity switches');
  await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setSize(1024,800);});
  await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();
  // Exercise the actual IPC export with Canvas PNG layers, cuts and the original audio.
