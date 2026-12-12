@@ -59,8 +59,9 @@ try {
  // Native-window popup bounds, keyboard access and both themes, without screenshots.
  for(const width of [360,736,1024]){
    await app.evaluate(({BrowserWindow},width)=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setMinimumSize(320,400);w.setSize(width,736);},width);
-   await openMenu();const bounds=await page.locator('.format-popover').evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight};});
-   assert.ok(bounds.left>=0&&bounds.right<=bounds.width+1&&bounds.top>=0&&bounds.bottom<=bounds.height+1,JSON.stringify(bounds));
+   await openMenu();await page.waitForTimeout(250);const bounds=await page.locator('.format-panel').evaluate(e=>{const r=e.getBoundingClientRect(),v=document.querySelector('.editor-player').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,videoRight:v.right,videoBottom:v.bottom};});
+   assert.ok(bounds.left>=0&&bounds.right<=bounds.width+1,JSON.stringify(bounds));
+   assert.ok(bounds.width<=900?bounds.top>=bounds.videoBottom-1:bounds.left>=bounds.videoRight-1,JSON.stringify(bounds));
    for(const theme of ['light','dark']){
      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await choose('Cuadrado 1:1');await choose('Pantalla protagonista');
      const sizes=[];

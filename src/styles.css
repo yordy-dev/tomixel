@@ -281,8 +281,8 @@ input[type='range'] { min-height: 28px; }
 .final-video { display: block; width: 100%; height: auto; background: #15171b; border-radius: 13px; object-fit: contain; }
 .editor-player { position: relative; min-height: 180px; border-radius: 13px; overflow: hidden; background: #15171b; }
 .editor-player:has(.final-video) { min-height: 0; }
-.editor-player .player-overlay { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .16s ease, visibility .16s; }
-.editor-player.controls-visible .player-overlay, .editor-player:focus-visible .player-overlay, .editor-player:has(:focus-visible) .player-overlay { opacity: 1; visibility: visible; }
+.editor-player .player-overlay { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s cubic-bezier(.2,.7,.2,1), visibility 0s linear .2s; }
+.editor-player.controls-visible .player-overlay, .editor-player:focus-visible .player-overlay, .editor-player:has(:focus-visible) .player-overlay { opacity: 1; visibility: visible; transition-delay:0s; }
 .editor-player:is(.controls-visible, :focus-visible, :has(:focus-visible)) :is(.editor-transport, .player-fullscreen, .player-progress) { pointer-events: auto; }
 .player-fullscreen { position: absolute; z-index: 2; top: 10px; left: 10px; width: 44px; height: 44px; color: #fff; background: transparent; filter: drop-shadow(0 1px 2px #000d); }
 .player-fullscreen:hover { color: #ffb09d; background: transparent; }
@@ -293,7 +293,7 @@ input[type='range'] { min-height: 28px; }
 .editor-player:fullscreen { width: 100vw; height: 100vh; margin: 0; border-radius: 0; background: #000; }
 .editor-player:fullscreen .final-video { width: 100%; height: 100%; border-radius: 0; }
 .editor-player:fullscreen:not(.controls-visible) { cursor: none; }
-@media (prefers-reduced-motion: reduce) { .editor-player .player-overlay { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .editor-player .player-overlay { transition:opacity .12s ease,visibility 0s linear .12s !important; }.editor-player:is(.controls-visible,:focus-visible,:has(:focus-visible)) .player-overlay { transition-delay:0s !important; } }
 .editor-loading { min-height: 180px; display: grid; place-items: center; padding: 25px; color: #dfe2e9; font-size: 12px; background: linear-gradient(110deg, #171a20, #252a33, #171a20); background-size: 200% 100%; animation: editor-loading 1.2s linear infinite; }
 .editor-transport { position: absolute; z-index: 2; left: 12px; bottom: 30px; display: flex; align-items: center; gap: 4px; margin: 0; padding: 5px 8px; border: 0; background: transparent; text-shadow: 0 1px 2px #000, 0 0 3px #000b; color: #fff; font-size: 11px; }
 .editor-transport strong { font-variant-numeric: tabular-nums; }

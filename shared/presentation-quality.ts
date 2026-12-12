@@ -12,6 +12,13 @@ export function previewRenderWidth(output:PresentationOutput,visibleWidth:number
   const minimum=output==='horizontal'?320:720;
   return Math.min(widthBudget(output,playing),Math.ceil(Math.max(minimum,physical)/step)*step);
 }
+export function presentationPreviewWidth(edit:EditorFormat,source:Source,visibleWidth:number,pixelRatio:number,playing:boolean) {
+  const visible=previewRenderWidth(edit.output,visibleWidth,pixelRatio,playing);
+  if(edit.output==='original'||edit.output==='horizontal')return visible;
+  // Keep the screen's native detail until the final display scaling step.
+  const native=presentationExportPlan(edit,'native',source).width;
+  return Math.max(visible,Math.min(widthBudget(edit.output,playing),native));
+}
 function sourceScale(edit:EditorFormat,width:number,source:Source) {
   const target=formatLayout(edit,width).screen,profile=activeFraming(edit);
   const fit=edit.output==='horizontal'||profile.base==='fit'||profile.ranges.some(range=>range.mode==='fit');

@@ -1,27 +1,11 @@
 import {useEffect,useRef,useState,type CSSProperties,type RefObject} from 'react';
 import {RectangleVertical,UserRound,X} from 'lucide-react';
-import {activeFraming,compactFormat,formatLayout,frameNames,withFraming,type EditorFormat,type EditorSources,type FrameMode} from '../../shared/reframe';
-import {presentationExportPlan} from '../../shared/presentation-quality';
-import type {Settings} from '../../shared/types';
+import {activeFraming,compactFormat,formatLayout,frameNames,withFraming,type EditorFormat,type FrameMode} from '../../shared/reframe';
 import {backgroundCss,changeHorizontalDesign,cornersAllowed,defaultHorizontal,designBackground,horizontalDesigns,outputNames,outputRatios,presetBackground,type Background,type CameraPosition,type HorizontalLayout,type PresentationOutput,type Rect} from '../../shared/presentation';
 import {GradientEditor} from './GradientEditor';
 import '../presentation.css';
 
 const modes:FrameMode[]=['fixed','follow','fit'];
-function formatListeners(details:RefObject<HTMLDetailsElement|null>,close:()=>void,locate:()=>void) {
-  const outside=(e:PointerEvent)=>{if(details.current&&!details.current.contains(e.target as Node))close();};
-  const escape=(e:KeyboardEvent)=>closeFormatOnEscape(e,details,close);
-  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);window.addEventListener('resize',locate);window.addEventListener('scroll',locate,true);
-  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);window.removeEventListener('resize',locate);window.removeEventListener('scroll',locate,true);};
-}
-function closeFormatOnEscape(event:KeyboardEvent,details:RefObject<HTMLDetailsElement|null>,close:()=>void) {if(event.key==='Escape'&&!event.defaultPrevented){close();details.current?.querySelector('summary')?.focus();}}
-function useFormatMenu() {
-  const details=useRef<HTMLDetailsElement>(null),[open,setOpen]=useState(false),[position,setPosition]=useState({top:100,right:16,maxHeight:500});
-  function locate(){const r=details.current?.getBoundingClientRect();if(!r)return;const top=Math.max(12,Math.min(r.bottom+8,window.innerHeight-420)),width=Math.min(440,window.innerWidth-24),right=Math.min(window.innerWidth-width-12,Math.max(12,window.innerWidth-r.right));setPosition({top,right,maxHeight:window.innerHeight-top-12});}
-  function toggle(){if(!open)locate();setOpen(!open);}
-  useEffect(()=>{if(open)return formatListeners(details,()=>setOpen(false),locate);},[open]);
-  return {details,open,position,toggle,close:()=>setOpen(false)};
-}
 export function ModeChoices({active,disabled,tracking,choose}:{active?:FrameMode;disabled:boolean;tracking:boolean;choose:(mode:FrameMode)=>void}) {
   return <div className="format-modes">{modes.map(mode=><button key={mode} aria-pressed={active===mode} disabled={disabled||mode==='follow'&&!tracking} onClick={()=>choose(mode)}>{frameNames[mode]}</button>)}</div>;
 }
@@ -41,7 +25,6 @@ function HorizontalControls({value,change}:ControlsProps) {
   const h=value.horizontal||defaultHorizontal();
   function update(next:HorizontalLayout){change({...value,output:'horizontal',horizontal:next});}
   return <><span className="format-label">Diseño</span><div className="format-catalog">{horizontalDesigns.map(d=>{const next=changeHorizontalDesign(h,d.id),edit={...value,output:'horizontal' as const,horizontal:next};return <button key={d.id} aria-pressed={value.output==='horizontal'&&h.design===d.id} aria-label={d.name} onClick={()=>update(next)}><LayoutMiniature format={edit}/><span>{d.name}</span></button>;})}</div>
-    {h.design==='presentacion'&&<label className="format-title-input">Texto opcional<input aria-label="Texto de presentación" maxLength={80} value={h.title} onChange={e=>update({...h,title:e.target.value})}/></label>}
     {h.design!=='esencial'&&<GradientEditor key={h.design} value={h.background} change={background=>update({...h,background})} reset={()=>update({...h,background:designBackground(h.design)})}/>}
     <PositionMap position={h.position} corners={cornersAllowed(h.design)} choose={position=>update({...h,position})}/>
   </>;
@@ -72,27 +55,30 @@ function ReframedControls(props:ControlsProps) {
   </>;
 }
 const choices:Exclude<PresentationOutput,'original'>[]=['horizontal','vertical','portrait','square'];
-type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean;source:EditorSources|null;resolution:Settings['captureResolution']};
-function ExportSize({value,source,resolution}:MenuProps) {
-  if(value.output==='original'||!source)return null;
-  const plan=presentationExportPlan(value,resolution,source);
-  return <div className="format-export-quality"><span>Salida MP4</span><strong>{plan.width} × {plan.height}</strong></div>;
-}
+type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean};
 function OutputChoices({value,change,available}:MenuProps) {return <div className="format-output-choices" role="group" aria-label="Formato de salida">{choices.map(output=>{const ratio=outputRatios[output];return <button key={output} aria-label={`${outputNames[output]} ${ratio[0]}:${ratio[1]}`} aria-pressed={output===value.output||output==='horizontal'&&value.output==='original'} disabled={!available&&output!=='horizontal'} onClick={()=>change({...value,output:available?output:'original'})}><span className="format-ratio-shape" style={{aspectRatio:`${ratio[0]}/${ratio[1]}`}}/><span>{outputNames[output]}<small>{ratio[0]}:{ratio[1]}</small></span></button>;})}</div>;}
 function FormatFields(props:MenuProps) {
   const {value,change,available,disabled,tracking}=props,horizontal=value.output==='original'||value.output==='horizontal';
   return <fieldset className="format-fields" disabled={disabled}><OutputChoices {...props}/>
     {!available?<p className="format-note">Para separar cámara y pantalla, graba una toma nueva con cámara activada. Esta grabación conserva el original.</p>:horizontal?<HorizontalControls value={value} change={change} tracking={tracking}/>:<ReframedControls value={value} change={change} tracking={tracking}/>}
-    <ExportSize {...props}/>
-    {value.output==='original'&&available&&<p className="format-note">Elige un diseño o conserva tu grabación original.</p>}
-    {value.output!=='original'&&<><button className="text-button format-original" onClick={()=>change({...value,output:'original'})}>Usar original</button><p className="format-note">El original conserva el zoom y los marcos grabados.</p></>}
   </fieldset>;
 }
-export function FormatMenu(props:MenuProps) {
-  const menu=useFormatMenu();
-  return <details className="format-menu" ref={menu.details} open={menu.open}><summary className="secondary" role="button" aria-label="Formato" aria-expanded={menu.open} onClick={e=>{e.preventDefault();if(!props.disabled||menu.open)menu.toggle();}}><RectangleVertical size={17}/>Formato</summary>
-    {menu.open&&<section className="format-popover" aria-label="Formato de salida" style={menu.position}><div className="format-title"><strong>Formato</strong><button className="icon-button" aria-label="Cerrar formato" onClick={menu.close}><X size={17}/></button></div>
-      <FormatFields {...props}/>
-    </section>}
-  </details>;
+export function FormatMenu({open,toggle,disabled,button}:{open:boolean;toggle:()=>void;disabled:boolean;button:RefObject<HTMLButtonElement|null>}) {
+  return <button ref={button} className="secondary format-toggle" aria-label="Formato" aria-expanded={open} aria-controls="editor-format-panel" disabled={disabled&&!open} onClick={toggle}><RectangleVertical size={17}/>Formato</button>;
+}
+export function FormatPanel(props:MenuProps&{open:boolean;close:()=>void}) {
+  const [retained,setRetained]=useState(props.open),close=useRef(props.close);close.current=props.close;
+  useEffect(()=>{
+    if(props.open){setRetained(true);return;}
+    const timer=window.setTimeout(()=>setRetained(false),220);return()=>window.clearTimeout(timer);
+  },[props.open]);
+  useEffect(()=>{
+    if(!props.open)return;
+    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();close.current();}};
+    document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);
+  },[props.open]);
+  return <div className="format-panel-slot" aria-hidden={!props.open} inert={!props.open}><aside id="editor-format-panel" className="format-menu format-panel" role="region" aria-label="Formato de salida">{(props.open||retained)&&<>
+    <div className="format-title"><strong>Formato</strong><button className="icon-button" aria-label="Cerrar formato" onClick={props.close}><X size={17}/></button></div>
+    <div className="format-popover"><FormatFields {...props}/></div>
+  </>}</aside></div>;
 }

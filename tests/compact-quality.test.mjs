@@ -9,6 +9,19 @@ const {defaultFormat,compactFormat,normalizeFormat,formatLayout,withFraming}=mod
 const source={screen:{width:1920,height:1080},crop:{x:0,y:0,width:1,height:1}};
 const cases=[... [30,40,50].map(cameraShare=>({...defaultFormat(),output:'vertical',cameraShare})),...['portrait','square'].flatMap(output=>['split','bubble'].map(composition=>({...defaultFormat(),output,[output]:{...compactFormat(defaultFormat(),output),composition}})))];
 
+test('Compact preview keeps source detail before display scaling without exceeding playback budgets',()=>{
+ const native={...source,screen:{width:1600,height:900}};
+ for(const edit of cases)for(const playing of [false,true]){
+  const width=quality.presentationPreviewWidth(edit,native,315,1,playing),layout=formatLayout(edit,width);
+  assert.ok(width>quality.previewRenderWidth(edit.output,315,1,playing),'A full screen must not first collapse into the old small intermediate canvas');
+  assert.ok(layout.width*layout.height<=(playing?2560*1440:3840*2160));
+  assert.ok(Math.max(layout.width,layout.height)<=(playing?2560:3840));
+ }
+ const horizontal={...defaultFormat(),output:'horizontal'};
+ assert.equal(quality.presentationPreviewWidth(horizontal,native,900,1,true),quality.previewRenderWidth('horizontal',900,1,true));
+ assert.equal(quality.presentationPreviewWidth(defaultFormat(),native,315,1,false),quality.previewRenderWidth('original',315,1,false));
+});
+
 test('Compact preview follows physical pixels and respects the same area and long-edge budgets',()=>{
  for(const output of ['vertical','portrait','square']){
   assert.ok(quality.previewRenderWidth(output,900,2,false)>=1800,output);

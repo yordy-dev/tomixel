@@ -89,7 +89,8 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
     const scale = scaleFilter(resolution);
     const audioFilter = await normalizedAudioFilter(input), audioOptions = audioFilter ? ['-af', audioFilter] : [];
     const outputDuration = segments.reduce((sum, segment) => sum + segment.end - segment.start, 0);
-    const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', temporary];
+    const compact=['vertical','portrait','square'].includes(format.output);
+    const encode = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', compact?'14':'18', '-pix_fmt', 'yuv420p', '-fps_mode', 'passthrough', '-video_track_timescale', '90000', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-progress', 'pipe:2', '-nostats', temporary];
     const resize = scale ? ['-vf', scale] : [];
     if (format.output !== 'original') {
       const independent = await store.sources.read(recording.id);

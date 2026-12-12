@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState,type RefObject } from 'react';
 import { type EditorFormat, type EditorSources } from '../../shared/reframe';
 import { outputRatios } from '../../shared/presentation';
-import {previewRenderWidth} from '../../shared/presentation-quality';
+import {presentationPreviewWidth} from '../../shared/presentation-quality';
 import { paintPresentation } from '../services/presentation-render';
 
 export function paintVertical(context: CanvasRenderingContext2D, screen: HTMLVideoElement, camera: HTMLVideoElement, sources: EditorSources, format: EditorFormat, time: number, width: number) {
@@ -29,7 +29,7 @@ class VerticalPlayback {
     const visible=Math.max(1,Math.min(this.bounds.width,maxHeight*rw/rh));
     const width=`${visible}px`,height=`${visible*rh/rw}px`;
     if(canvas.style.width!==width)canvas.style.width=width;if(canvas.style.height!==height)canvas.style.height=height;
-    return previewRenderWidth(format.output,visible,window.devicePixelRatio,!this.main.paused&&!this.main.ended);
+    return presentationPreviewWidth(format,this.sources,visible,window.devicePixelRatio,!this.main.paused&&!this.main.ended);
   }
   private report() { if(!this.alive||this.failed)return;this.failed=true;this.fail(new Error('No se pudo leer una fuente del formato. El video original permanece disponible.')); }
   private start(v: HTMLVideoElement) { void v.play().catch(reason=>{if(this.alive&&!this.main.paused&&(reason as Error).name!=='AbortError')this.report();}); }
