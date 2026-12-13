@@ -46,3 +46,12 @@ Base: `00e47f1`. La 1.8.2 quedó publicada y verificada. El usuario pidió despu
 - [x] Usar el diámetro de referencia de Esquina en las tres miniaturas y conservar la esquina original.
 - [x] Comprobar igualdad de tamaño y circularidad con el inspector estrecho y ancho.
 - [x] Compilar y publicar 1.8.3 con todos los cambios aprobados; verificar instalador, descarga pública y app abierta.
+
+## Tamaño real de cámara en Esencial y Ambiente
+
+Base: `a505ee0`. Solo había propuestas antiguas sin seguimiento. El usuario aclara que ahora el problema es la cámara del video en Esencial y Ambiente; Esquina está correcta. Se autoriza corregir la composición manteniendo el resto, y se continúa la entrega actualizada en GitHub/Releases.
+
+- [x] Igualar Esencial y Ambiente al diámetro real de Esquina, conservando márgenes y esquinas en la geometría compartida de vista previa y MP4.
+- [x] Mantener las miniaturas ya aprobadas, retirando su ajuste redundante si el modelo compartido produce la misma figura.
+- [x] Comprobar geometría, anclajes, miniaturas y exportaciones reales de los tres diseños.
+- [ ] Preparar y publicar 1.8.4, verificar instalador y descarga, y dejar la versión corregida abierta.

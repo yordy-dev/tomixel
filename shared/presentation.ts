@@ -102,9 +102,15 @@ export function presentationLayout(spec: PresentationSpec, width:number):Present
   if(spec.composition==='bubble'&&spec.output!=='vertical')return bubbleLayout(spec,size);
   return splitLayout(spec,size);
 }
+function cornerCamera(h:HorizontalLayout,rect:Rect,width:number):Rect {
+  if(!cornersAllowed(h.design))return rect;
+  const diameter=even(designs.esquina.camera[2]*width/100);
+  return {width:diameter,height:diameter,x:h.position.endsWith('left')?rect.x:rect.x+rect.width-diameter,y:h.position.startsWith('top')?rect.y:rect.y+rect.height-diameter};
+}
 function horizontalLayout(h:HorizontalLayout,size:{width:number;height:number}):PresentationLayout {
-  const rect=positionedHorizontal(h),scale=size.width/1280,screen=pixels(rect.screen,size.width,size.height),camera=pixels(rect.camera,size.width,size.height);
-  if(h.design!=='ventanas')camera.height=camera.width;
+  const rect=positionedHorizontal(h),scale=size.width/1280,screen=pixels(rect.screen,size.width,size.height),originalCamera=pixels(rect.camera,size.width,size.height);
+  if(h.design!=='ventanas')originalCamera.height=originalCamera.width;
+  const camera=cornerCamera(h,originalCamera,size.width);
   return {...size,screen,camera,screenRadius:rect.radius*scale,cameraRadius:h.design==='ventanas'?10*scale:camera.width/2,border:3*scale,shadow:h.design==='esencial'?0:20*scale,background:h.background,title:horizontalTitle(h,size)};
 }
 function horizontalTitle(h:HorizontalLayout,size:{width:number;height:number}) {

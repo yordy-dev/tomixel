@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.8.4 - 2026-12-13
+
+- Cámara real de Esencial y Ambiente con el mismo diámetro de Esquina en la vista previa y el MP4, conservando los márgenes de la esquina elegida.
+- Las miniaturas mantienen el aspecto aprobado y ahora usan directamente la misma geometría del video.
+- No cambia la grabación original, la webcam flotante ni el resto de diseños y formatos.
+
 ## 1.8.3 - 2026-12-13
 
 - Miniaturas de Esencial, Ambiente y Esquina con el mismo diámetro de cámara, tomando Esquina como referencia y manteniendo sus anclajes originales.

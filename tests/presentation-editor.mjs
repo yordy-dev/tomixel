@@ -22,7 +22,7 @@ await build({entryPoints:['shared/reframe.ts'],outfile:path.join(output,'model.c
 const {formatLayout}=createRequire(import.meta.url)(path.join(output,'model.cjs'));
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;
 const target=process.env.TOMIXEL_EXECUTABLE?{executablePath:path.resolve(process.env.TOMIXEL_EXECUTABLE),args:[]}:{args:['.']};
-const app=await electron.launch({...target,env,chromiumSandbox:true}),results=[];
+const app=await electron.launch({...target,env,chromiumSandbox:true}),results=[],cameraWidths=[];
 try {
  const page=await app.firstWindow();page.setDefaultTimeout(30000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const application=await app.evaluate(({app})=>({packaged:app.isPackaged,version:app.getVersion()}));
@@ -106,6 +106,11 @@ try {
    const samplePoints=[[cx,cy],[layout.screen.x+layout.screen.width/2,layout.screen.y+layout.screen.height/2],[3,3],[layout.camera.x+2,layout.camera.y+2]];
    const before=await canvas.evaluate((c,ps)=>ps.map(([x,y])=>[...c.getContext('2d').getImageData(Math.round(x),Math.round(y),1,1).data].slice(0,3)),samplePoints);
    assert.ok(before[0][0]>190&&before[0][1]>190&&before[0][2]<40,`${item.name}: camera preview ${before[0]}, canvas ${points.width}x${points.height}, camera ${cx},${cy}`);
+   let previewCameraWidth;
+   if(['esencial','ambiente','esquina'].includes(item.name)){
+     previewCameraWidth=await canvas.evaluate((c,y)=>{const data=c.getContext('2d').getImageData(0,Math.round(y),c.width,1).data;let count=0;for(let x=0;x<c.width;x++)if(data[x*4]>180&&data[x*4+1]>180&&data[x*4+2]<70)count++;return count;},cy);
+     assert.ok(Math.abs(previewCameraWidth-layout.camera.width)<=4,`${item.name}: actual preview camera ${previewCameraWidth}, expected ${layout.camera.width}`);
+   }
    const destination=path.join(output,`${item.name}.mp4`);await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);
    await page.getByRole('button',{name:'Descargar MP4 editado',exact:true}).click();await page.getByText(/MP4 exportado:/).waitFor({timeout:120000});
    const info=spawnSync(ffmpeg,['-hide_banner','-i',destination],{encoding:'utf8',windowsHide:true}).stderr;
@@ -114,6 +119,11 @@ try {
    assert.ok(Math.abs(w/h-points.width/points.height)<.001,`${item.name}: output ratio`);
    const decoded=spawnSync(ffmpeg,['-v','error','-ss','0.1','-i',destination,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','pipe:1'],{windowsHide:true,maxBuffer:32*1024*1024});assert.equal(decoded.status,0,decoded.stderr.toString());
    samplePoints.forEach(([x,y],i)=>{const px=Math.round(x*w/points.width),py=Math.round(y*h/points.height),at=(py*w+px)*3,rgb=[...decoded.stdout.subarray(at,at+3)];assert.ok(rgb.every((v,j)=>Math.abs(v-before[i][j])<35),`${item.name}: sample ${i} export ${rgb} preview ${before[i]}`);});
+   if(previewCameraWidth!==undefined){
+     const row=Math.round(cy*h/points.height);let exportedCameraWidth=0;for(let x=0;x<w;x++){const at=(row*w+x)*3;if(decoded.stdout[at]>180&&decoded.stdout[at+1]>180&&decoded.stdout[at+2]<70)exportedCameraWidth++;}
+     const expected=formatLayout(f,w).camera.width;assert.ok(Math.abs(exportedCameraWidth-expected)<=4,`${item.name}: actual MP4 camera ${exportedCameraWidth}, expected ${expected}`);
+     cameraWidths.push({design:item.name,previewCameraWidth,previewFrameWidth:points.width,exportedCameraWidth,exportFrameWidth:w,expected});
+   }
    if(item.name==='vertical-follow'){
      const right=spawnSync(ffmpeg,['-v','error','-ss','1.3','-i',destination,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','pipe:1'],{windowsHide:true,maxBuffer:32*1024*1024});assert.equal(right.status,0,right.stderr.toString());
      const [x,y]=samplePoints[1],at=(Math.round(y*h/points.height)*w+Math.round(x*w/points.width))*3;
@@ -123,5 +133,5 @@ try {
    assert.ok(Number(/max_volume: (-?[\d.]+)/.exec(audio)?.[1])>-25,`${item.name}: audible audio`);
    results.push(`${item.name}: preview/export masks, geometry, H264/AAC, cuts and audible audio`);console.log('PASS export',item.name);
  }
- assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,tests:results},null,2));console.log('PASS complete presentation editor:',output);
+ assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,tests:results,cameraWidths},null,2));console.log('PASS complete presentation editor:',output);
 }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

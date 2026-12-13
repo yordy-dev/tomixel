@@ -58,3 +58,14 @@ test('Palette and storage reject invalid colors, angles, layouts and nested inte
   for(const bg of [{preset:'missing',angle:130},{preset:'custom',angle:Infinity,colors:['#ffffff','#000000']},{preset:'custom',angle:90,colors:['red','url(x)']}])assert.throws(()=>normalizeBackground(bg));
   for(const patch of [{horizontal:{...defaultHorizontal(),title:'x'.repeat(81)}},{horizontal:{...defaultHorizontal(),position:'outside'}},{portrait:{...compactFormat(defaultFormat(),'portrait'),ranges:[{id:'bad',start:0,end:Infinity,mode:'fit',center:{x:0,y:0}}]}},{square:{...compactFormat(defaultFormat(),'square'),composition:'injected'}}])assert.throws(()=>normalizeFormat({...defaultFormat(),...patch},8));
 });
+
+
+test('Esencial and Ambiente use Esquina camera diameter in the actual composition',()=>{
+ for(const width of [720,1920,3840])for(const position of ['top-left','top-right','bottom-left','bottom-right']){
+  const layout=design=>formatLayout({...defaultFormat(),output:'horizontal',horizontal:{...defaultHorizontal(),design,position}},width),reference=layout('esquina');
+  for(const design of ['esencial','ambiente']){
+   const result=layout(design);assert.equal(result.camera.width,reference.camera.width,`${design}/${width}/${position}`);assert.equal(result.camera.height,result.camera.width);assert.equal(result.cameraRadius,result.camera.width/2);
+   if(width===1920){const edgeX=position.endsWith('left')?result.camera.x:result.width-result.camera.x-result.camera.width,edgeY=position.startsWith('top')?result.camera.y:result.height-result.camera.y-result.camera.height;assert.deepEqual([edgeX,edgeY],design==='esencial'?[38,22]:[62,44]);}
+  }
+ }
+});
