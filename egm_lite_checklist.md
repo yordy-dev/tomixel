@@ -45,4 +45,4 @@ Base: `00e47f1`. La 1.8.2 quedó publicada y verificada. El usuario pidió despu
 
 - [x] Usar el diámetro de referencia de Esquina en las tres miniaturas y conservar la esquina original.
 - [x] Comprobar igualdad de tamaño y circularidad con el inspector estrecho y ancho.
-- [ ] Compilar y publicar 1.8.3 con todos los cambios aprobados; verificar instalador, descarga pública y app abierta.
+- [x] Compilar y publicar 1.8.3 con todos los cambios aprobados; verificar instalador, descarga pública y app abierta.
