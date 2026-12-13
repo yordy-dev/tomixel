@@ -19,3 +19,13 @@ Se aplica ub-mode y ejecución EGM ligera sobre el diseño ya aprobado, sin agen
 Context7 consultado: Electron v34.5.8, la versión indexada más próxima a 34.3.0; documentación actual de React, sin índice específico 19.3.0. Se comprobarán los recorridos reales en Electron instalado; las maquetas anteriores no son evidencia de funcionamiento.
 
 No se modifican motores de grabación, mezcla de audio, zoom, efectos de cámara, protección del teleprompter ni contenido de grabaciones existentes.
+
+## Corrección aprobada: selector y encaje del editor
+
+Base: `77f187b`. Archivos seguidos sin cambios al iniciar; solo propuestas antiguas sin seguimiento, que se conservan fuera del alcance. Autorización directa del usuario: arreglar desplegable básico, miniatura compacta y desplazamiento general; permitir desplazamiento propio de Formato. Revisión local acotada, sin agentes.
+
+- [x] Selector visual de formatos coherente con Tomixel; teclado, Escape, clic exterior, opciones válidas y selección persistente.
+- [x] Eliminar miniatura diminuta del encabezado de Diseño; mejorar tarjetas sin modificar diseños ni proporciones.
+- [x] Distribuir video, línea de edición y Encuadre dentro de la altura disponible; conservar selección, deshacer, precisión, lista de cortes y acceso a todos los controles. Permitir scroll interno solo donde el contenido lo necesite.
+- [x] Comprobar tamaños de escritorio, cuatro formatos, selecciones y muchos cortes; verificar sin ocultar controles ni cambiar grabación/audio/zoom/teleprompter.
+- [x] Compilar, ejecutar pruebas afectadas, documentar evidencia, conservar una copia actualizada abierta y guardar los cambios autorizados.

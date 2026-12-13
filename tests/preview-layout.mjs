@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import { _electron as electron } from 'playwright';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -22,7 +23,9 @@ try {
   await page.getByRole('button', { name: 'Reproducir Vista de prueba', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.final-video')?.readyState >= 2);
   await page.locator('.format-panel').waitFor();
-  for (const name of ['Vertical 9:16', 'Retrato 4:5', 'Cuadrado 1:1']) assert.equal(await page.getByRole('combobox',{name:'Formato de salida'}).locator('option',{hasText:name}).isDisabled(), true, 'Una toma mezclada no debe inventar fuentes independientes.');
+  await page.getByRole('combobox',{name:'Formato de salida'}).click();
+  for (const name of ['Vertical 9:16', 'Retrato 4:5', 'Cuadrado 1:1']) assert.equal(await page.getByRole('option',{name,exact:true}).isDisabled(), true, 'Una toma mezclada no debe inventar fuentes independientes.');
+  await page.keyboard.press('Escape');
 
   assert.equal(await page.locator('.preview-topbar').count(), 1, 'Nombre y acciones deben estar juntos encima del video.');
   assert.equal(await page.locator('.preview-details').count(), 0, 'No debe repetirse el panel de datos debajo de la línea de tiempo.');
@@ -65,10 +68,11 @@ try {
   assert.ok(Math.abs(await player.evaluate(el => el.currentTime) - 13) < .4);
   await page.getByRole('button', { name: 'Reproducir o pausar', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('.final-video').paused);
-  await page.mouse.move(progressBox.x + progressBox.width * .65, progressBox.y + progressBox.height / 2);
+  const dragBox=await progressBar.boundingBox();assert.ok(dragBox);
+  await page.mouse.move(dragBox.x + dragBox.width * .65, dragBox.y + dragBox.height / 2);
   await page.mouse.down(); await page.waitForTimeout(2500);
   assert.equal(await progressBar.isVisible(), true, 'Los controles no deben ocultarse durante el arrastre.');
-  await page.mouse.move(progressBox.x + progressBox.width * .8, progressBox.y + progressBox.height / 2, { steps: 5 });
+  await page.mouse.move(dragBox.x + dragBox.width * .8, dragBox.y + dragBox.height / 2, { steps: 5 });
   await page.mouse.up();
   await page.waitForFunction(() => !document.querySelector('.final-video').paused);
   assert.ok(await player.evaluate(el => el.currentTime) > 15);

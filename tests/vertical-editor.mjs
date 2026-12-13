@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import {_electron as electron} from 'playwright';
 import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
@@ -23,7 +24,7 @@ try{
  const page=await app.firstWindow();page.setDefaultTimeout(45000);const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Vertical de prueba',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.final-video')?.readyState>=2);
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.locator('.vertical-preview-canvas').waitFor();
+ await chooseOutput(page,'vertical');await page.locator('.vertical-preview-canvas').waitFor();
  await page.waitForFunction(()=>{const c=document.querySelector('.vertical-preview-canvas');return c?.dataset.ready==='true'&&c.getContext('2d').getImageData(c.width/2,c.height*.06,1,1).data[0]>150;});
  const lane=page.locator('.framing-lane');await lane.scrollIntoViewIfNeeded();
  async function select(a,b){const r=await lane.boundingBox(),total=await page.locator('.final-video').evaluate(v=>v.duration);await page.mouse.move(r.x+r.width*a/total,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width*b/total,r.y+r.height/2,{steps:10});await page.mouse.up();}
@@ -36,8 +37,8 @@ try{
  await waitLibrary(([r])=>(r.format?.ranges[0]?.end||0)>2.01);
  await page.locator('.framing-context summary').click();const exact=page.locator('.framing-times input').nth(1);await exact.fill('2.5');await exact.press('Enter');
  await waitLibrary(([r])=>Math.abs((r.format?.ranges[0]?.end||0)-2.5)<.06);
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('horizontal');assert.equal(await lane.count(),0);
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.locator('.framing-lane').waitFor();assert.equal((await page.evaluate(()=>window.desktop.library()))[0].format.ranges.length,1);
+ await chooseOutput(page,'horizontal');assert.equal(await lane.count(),0);
+ await chooseOutput(page,'vertical');await page.locator('.framing-lane').waitFor();assert.equal((await page.evaluate(()=>window.desktop.library()))[0].format.ranges.length,1);
  await page.getByRole('button',{name:'50 / 50',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
  const destination=path.join(output,'vertical.mp4');await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},destination);

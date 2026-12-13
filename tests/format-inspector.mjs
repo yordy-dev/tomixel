@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import {_electron as electron} from 'playwright';
 import fs from 'node:fs/promises';import path from 'node:path';import {randomUUID} from 'node:crypto';import assert from 'node:assert/strict';
 const output=path.resolve(`test-results/format-inspector-${Date.now()}`),profile=path.join(output,'profile'),root=path.join(profile,'videos'),id=randomUUID();
@@ -30,12 +31,12 @@ try{
  await section('Arriba a la derecha').click();await saved(f=>f.horizontal.position==='top-right');
  await section('Diseño').click();await section('Ventanas').click();await section('Cámara').click();assert.equal(await page.getByRole('group',{name:'Posición de cámara'}).getByRole('button').count(),2);
  for(const output of ['vertical','portrait','square']){
-  await select.selectOption(output);if(await section('Diseño').getAttribute('aria-expanded')!=='true')await section('Diseño').click();
+  await chooseOutput(page,output);if(await section('Diseño').getAttribute('aria-expanded')!=='true')await section('Diseño').click();
   if(output==='vertical'){for(const share of [30,40,50]){await section(`${share} / ${100-share}`).click();await saved(f=>f.cameraShare===share);}}
   else{await section('Pantalla protagonista').click();await section('Cámara').click();assert.equal(await page.getByRole('group',{name:'Posición de cámara'}).getByRole('button').count(),4);}
   await section('Encuadre').click();await section('Seguir').click();await saved(f=>output==='vertical'?f.base==='follow':f[output]?.base==='follow');
  }
- await select.selectOption('horizontal');if(await section('Diseño').getAttribute('aria-expanded')!=='true')await section('Diseño').click();await section('Estudio').click();
+ await chooseOutput(page,'horizontal');if(await section('Diseño').getAttribute('aria-expanded')!=='true')await section('Diseño').click();await section('Estudio').click();
  assert.equal(await page.evaluate(()=>window.inspectorMaster===document.querySelector('.final-video')),true);
  assert.deepEqual((await page.evaluate(()=>window.desktop.library()))[0].cuts,[{start:.25,end:.5}]);
  const work=await app.evaluate(({screen,BrowserWindow})=>screen.getDisplayMatching(BrowserWindow.getAllWindows().find(w=>w.getTitle()==='Tomixel').getBounds()).workArea);
@@ -45,7 +46,7 @@ try{
  await divider.focus();await page.keyboard.press('Home');
  assert.equal(await page.evaluate(()=>document.querySelector('.final-video')===window.inspectorMaster),true);
  const geometry=await page.evaluate(()=>{const box=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};return {video:box('.editor-player'),panel:box('.format-panel'),timeline:box('.visual-timeline'),actions:box('.trim-actions')};});
- assert.ok(geometry.panel.x>=geometry.video.right);assert.ok(geometry.video.width>600);assert.ok(geometry.timeline.height>=72&&geometry.timeline.height<=100);assert.ok(geometry.actions.bottom<geometry.timeline.y);assert.ok(geometry.timeline.width>geometry.video.width);
+ assert.ok(geometry.panel.x>=geometry.video.right);assert.ok(geometry.video.width>600);assert.ok(geometry.timeline.height>=54&&geometry.timeline.height<=68);assert.ok(geometry.actions.bottom<geometry.timeline.y);assert.ok(geometry.timeline.width>geometry.video.width);
  await page.locator('.editor-player').hover();await section('Reproducir o pausar').click();await page.waitForFunction(()=>!document.querySelector('.final-video').paused);
  await page.getByRole('slider',{name:'Posición de reproducción'}).fill('1');await page.waitForFunction(()=>!document.querySelector('.final-video').paused);
  await section('Reproducir o pausar').click();await page.getByRole('slider',{name:'Posición de reproducción'}).fill('2');assert.equal(await page.locator('.final-video').evaluate(v=>v.paused),true);

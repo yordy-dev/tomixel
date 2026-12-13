@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import {_electron as electron} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -27,11 +28,11 @@ try{
  assert.deepEqual(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')).getBounds()),nativeBounds);
  await page.locator('.editor-player').hover();await page.getByRole('button',{name:'Reproducir o pausar',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.final-video').paused);
  assert.equal(await page.locator('.format-panel').isVisible(),true);
- await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
+ await chooseOutput(page,'vertical');await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
  assert.equal(await page.evaluate(()=>document.querySelector('.final-video')===window.workspaceMaster),true,'Abrir Formato y elegir diseño no debe remontar el video');
  await page.locator('.final-video').evaluate(v=>v.pause());
  for(const name of ['Horizontal 16:9','Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){
-  await page.getByRole('combobox',{name:'Formato de salida'}).selectOption({'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'}[name]);
+  await chooseOutput(page,{'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'}[name]);
   if(name==='Horizontal 16:9'){const design=page.getByRole('button',{name:'Diseño',exact:true});if(await design.getAttribute('aria-expanded')!=='true')await design.click();await page.getByRole('button',{name:'Presentación',exact:true}).click();}
   const panel=page.getByRole('region',{name:'Formato de salida',exact:true});
   assert.equal(await panel.getByText('Salida MP4',{exact:true}).count(),0);assert.equal(await panel.getByRole('button',{name:'Usar original',exact:true}).count(),0);

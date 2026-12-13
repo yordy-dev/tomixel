@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import {_electron as electron} from 'playwright';
 import {build} from 'esbuild';
 import {createRequire} from 'node:module';
@@ -32,7 +33,7 @@ try {
  async function openMenu(){await page.locator('.format-panel').waitFor();}
  async function choose(name){
   await openMenu();const outputs={'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'};
-  if(outputs[name]){await page.getByRole('combobox',{name:'Formato de salida',exact:true}).selectOption(outputs[name]);return;}
+  if(outputs[name]){await chooseOutput(page,outputs[name]);return;}
   const target=page.getByRole('button',{name,exact:true});
   if(!await target.isVisible()){
    const group=['Seguir','Fijo','Mostrar todo'].includes(name)?'Encuadre':['Esencial','Estudio','Ambiente','Ventanas','Esquina','Presentación','30 / 70','40 / 60','50 / 50','Cámara y pantalla','Pantalla protagonista'].includes(name)?'Diseño':'Fondo';
@@ -82,7 +83,7 @@ try {
        }));
        assert.equal(cards.length,name==='Vertical 9:16'?3:2);sizes.push(...cards);
      }
-     assert.ok(sizes.every(s=>Math.abs(s.width-sizes[0].width)<1&&Math.abs(s.height-sizes[0].height)<1&&s.height>=100&&s.height<=120&&s.imageHeight>=50&&s.imageHeight<=64&&s.fits),JSON.stringify({width,theme,sizes}));
+     assert.ok(sizes.every(s=>Math.abs(s.width-sizes[0].width)<1&&Math.abs(s.height-sizes[0].height)<1&&s.height>=140&&s.height<=148&&s.imageHeight>=86&&s.imageHeight<=90&&s.fits),JSON.stringify({width,theme,sizes}));
    }
  }
  results.push('native popup and equal intermediate compact cards at 360/736/1024 in light/dark; no clarity switches');

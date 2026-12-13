@@ -1,3 +1,4 @@
+import {chooseOutput} from './helpers/format-controls.mjs';
 import {_electron as electron} from 'playwright';
 import {build} from 'esbuild';
 import {createRequire} from 'node:module';
