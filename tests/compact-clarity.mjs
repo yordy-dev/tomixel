@@ -103,10 +103,10 @@ try{
  await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Nitidez compacta',exact:true}).click();await page.locator('.editor-loading').waitFor({state:'hidden'});
  await page.evaluate(()=>Object.defineProperty(window,'devicePixelRatio',{value:2,configurable:true}));
  for(const [outputName,key]of [['Horizontal 16:9','horizontal'],['Vertical 9:16','vertical'],['Retrato 4:5','portrait'],['Cuadrado 1:1','square']]){
-  await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('button',{name:outputName,exact:true}).click();
+  await page.locator('.format-panel').waitFor();await page.getByRole('combobox',{name:'Formato de salida'}).selectOption(key);
   if(key==='horizontal')await page.getByRole('button',{name:'Estudio',exact:true}).click();
   assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);
-  await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
+  await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
   await page.locator('.editor-player').evaluate(e=>e.requestFullscreen());await page.waitForFunction(()=>{const c=document.querySelector('.vertical-preview-canvas');return c.width>720&&c.getContext('2d').imageSmoothingQuality==='high';});
   const canvas=await page.locator('.vertical-preview-canvas').evaluate(c=>({width:c.width,height:c.height,cssWidth:c.clientWidth,cssHeight:c.clientHeight}));
   const ratio=key==='horizontal'?16/9:key==='vertical'?9/16:key==='portrait'?4/5:1;assert.ok(Math.abs(canvas.width/canvas.height-ratio)<.001);assert.ok(Math.abs(canvas.cssWidth/canvas.cssHeight-ratio)<.001);assert.ok(canvas.width*canvas.height<=3840*2160);
@@ -117,7 +117,7 @@ try{
   const dimensions=/Video: h264[^\n]*? (\d{3,4})x(\d{3,4})/.exec(info);assert.ok(dimensions,info);assert.ok(Number(dimensions[1])>(key==='horizontal'?1920:1080),'The real editor must preserve detail automatically');
   results.runtime.push({key,canvas,file,exportSize:[Number(dimensions[1]),Number(dimensions[2])]});
  }
- await page.getByRole('button',{name:'Volver',exact:true}).click();await page.getByRole('button',{name:'Reproducir Nitidez compacta',exact:true}).click();await page.getByRole('button',{name:'Formato',exact:true}).click();
- for(const name of ['Horizontal 16:9','Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){await page.getByRole('button',{name,exact:true}).click();assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);}
+ await page.getByRole('button',{name:'Volver',exact:true}).click();await page.getByRole('button',{name:'Reproducir Nitidez compacta',exact:true}).click();await page.locator('.format-panel').waitFor();
+ for(const name of ['Horizontal 16:9','Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){await page.getByRole('combobox',{name:'Formato de salida'}).selectOption({'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'}[name]);assert.equal(await page.getByRole('switch',{name:'Conservar detalle de pantalla'}).count(),0);}
  assert.deepEqual(errors,[]);results.passed=true;await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS compact clarity and editor:',output);
 }finally{if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}}

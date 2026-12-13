@@ -21,9 +21,9 @@ try {
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).click();
   await page.getByRole('button', { name: 'Reproducir Vista de prueba', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.final-video')?.readyState >= 2);
-  await page.getByRole('button', { name: 'Formato', exact: true }).click();
-  for (const name of ['Vertical 9:16', 'Retrato 4:5', 'Cuadrado 1:1']) assert.equal(await page.getByRole('button', { name, exact: true }).isDisabled(), true, 'Una toma mezclada no debe inventar fuentes independientes.');
-  await page.getByRole('button', { name: 'Cerrar formato', exact: true }).click();
+  await page.locator('.format-panel').waitFor();
+  for (const name of ['Vertical 9:16', 'Retrato 4:5', 'Cuadrado 1:1']) assert.equal(await page.getByRole('combobox',{name:'Formato de salida'}).locator('option',{hasText:name}).isDisabled(), true, 'Una toma mezclada no debe inventar fuentes independientes.');
+
   assert.equal(await page.locator('.preview-topbar').count(), 1, 'Nombre y acciones deben estar juntos encima del video.');
   assert.equal(await page.locator('.preview-details').count(), 0, 'No debe repetirse el panel de datos debajo de la línea de tiempo.');
   const player = page.locator('.final-video');
@@ -82,18 +82,19 @@ try {
   }
   for (const width of [980, 760]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows().find(w => w.getTitle() === 'Tomixel').setSize(width, 820), width);
+    await page.waitForFunction(width=>innerWidth===width,width);await page.waitForTimeout(100);
     const layout = await page.evaluate(() => {
       const rect = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; };
       return { toolbar: rect('.preview-topbar'), player: rect('.editor-player'), transport: rect('.editor-transport'), created: rect('.player-created'), stats: rect('.player-stats'), timeline: rect('.timeline-editor'), overflow: document.querySelector('.preview-content').scrollWidth > document.querySelector('.preview-content').clientWidth };
     });
     assert.ok(layout.toolbar.bottom <= layout.player.y);
     for (const part of [layout.transport, layout.created, layout.stats]) assert.ok(part.x >= layout.player.x && part.right <= layout.player.right && part.y >= layout.player.y && part.bottom <= layout.player.bottom, 'Controles y datos deben quedar dentro del reproductor.');
-    assert.ok(layout.transport.right < layout.stats.x, 'La reproducción y las estadísticas no deben superponerse.');
-    assert.ok(layout.created.bottom < layout.stats.y);
+    assert.ok(layout.stats.bottom < layout.transport.y, 'Las estadísticas superiores y la reproducción inferior no deben superponerse.');
+    assert.ok(layout.stats.right < layout.created.x,'Fecha y estadísticas ocupan esquinas distintas sin superponerse.');
     assert.ok(layout.timeline.y >= layout.player.bottom);
     assert.equal(layout.overflow, false);
-    const ratio = await player.evaluate(el => el.clientWidth / el.clientHeight);
-    assert.ok(Math.abs(ratio - 16 / 9) < .02, 'El recuadro debe seguir la proporción del video sin franjas impuestas por CSS.');
+    const fit = await player.evaluate(el => ({fit:getComputedStyle(el).objectFit,ratio:el.videoWidth/el.videoHeight}));
+    assert.equal(fit.fit,'contain','El video debe mostrarse entero sin estirarse.');assert.ok(Math.abs(fit.ratio-16/9)<.02);
   }
   await player.evaluate(el => { el.currentTime = 8; });
   await page.waitForTimeout(150);

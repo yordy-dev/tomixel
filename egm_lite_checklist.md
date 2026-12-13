@@ -1,0 +1,21 @@
+# Inspector B y editor aprobado
+
+Autor: yordy-dev. Autorización: implementar la imagen del editor amplio y el recorrido desarrollado, incluyendo las acciones superiores, edición de nombre, botones de corte y barra de reproducción integrada. La barra que va entre reproducción y pantalla completa es el control de posición del reproductor; la línea de edición mantiene su ubicación inferior normal.
+
+Base: `bd65fc4`, rama `codex/format-inspector-b`. Existían cambios sin confirmar en `electron/ipc/handlers.ts`, `electron/windows/manager.ts`, `shared/window-positions.ts`, `src/components/FormatEditor.tsx`, `src/components/GradientEditor.tsx`, `src/screens/Preview.tsx`, además de propuestas y `tests/format-inspector.mjs`. Copia exacta del diff previo: `test-results/inspector-b-before-approved.patch`. Se conserva fuera del commit el material de propuestas descartadas y los catálogos ajenos a este alcance.
+
+Se aplica ub-mode y ejecución EGM ligera sobre el diseño ya aprobado, sin agentes ni revisión Goldfish. No se vuelve a pedir aprobación para implementar lo aprobado.
+
+- [x] Reemplazar el inspector temporal por uno permanente, integrado y ajustable, manteniendo selector, acordeones, diseños, fondos y posiciones válidas.
+- [x] Retirar botón Formato y X de cierre. Mantener accesos Guardar, Descargar, Más opciones y un campo de nombre editable con indicación visual.
+- [x] Usar un editor más amplio limitado al área útil del monitor; eliminar el modo temporal `preview-format` y conservar las demás ventanas y sus anclajes.
+- [x] Ordenar el reproductor: avance/play/retroceso, tiempo, barra de posición y pantalla completa en la misma franja; datos de creación/duración/tamaño en esquinas, con las animaciones y reglas de interacción actuales.
+- [x] Mantener la línea de edición normal y ubicar Eliminar tramo/Deshacer/Rehacer junto a su cabecera. Conservar selección, precisión, restauración de cortes y encuadres por tramos.
+- [x] Adaptar el encaje visible de los cuatro formatos al espacio real, manteniendo proporción, nodo de video, fuentes, audio, cálculo de calidad y exportación.
+- [x] Verificar geometría en varios monitores simulados, tamaño y accesibilidad del inspector, reproducción/scrub/fullscreen, cortes/undo/redo, renombrar/guardar, acceso conservado a captura al portapapeles y exportaciones reales de los cuatro formatos.
+- [x] Compilar y ejecutar comprobaciones; guardar evidencia y dejar una copia actualizada abierta con preferencias personales y sin instancias de prueba que compitan por cámara o atajos. No cerrar grabaciones o ediciones sin guardar.
+- [x] Revisar el diff, registrar resultados y guardar los cambios aprobados en Git. No generar instalador ni Release en esta entrega.
+
+Context7 consultado: Electron v34.5.8, la versión indexada más próxima a 34.3.0; documentación actual de React, sin índice específico 19.3.0. Se comprobarán los recorridos reales en Electron instalado; las maquetas anteriores no son evidencia de funcionamiento.
+
+No se modifican motores de grabación, mezcla de audio, zoom, efectos de cámara, protección del teleprompter ni contenido de grabaciones existentes.

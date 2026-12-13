@@ -29,8 +29,17 @@ try {
  results.push(`application ${application.version}, packaged=${application.packaged}`);
  const read=()=>page.evaluate(async()=> (await window.desktop.library())[0]);
  async function saved(predicate){const until=Date.now()+10000;while(Date.now()<until){const r=await read();if(predicate(r.format))return r.format;await new Promise(resolve=>setTimeout(resolve,50));}throw new Error('Format did not persist');}
- async function openMenu(){if(!await page.getByRole('button',{name:'Cerrar formato',exact:true}).count())await page.getByRole('button',{name:'Formato',exact:true}).click();}
- async function choose(name){await openMenu();await page.getByRole('button',{name,exact:true}).click();}
+ async function openMenu(){await page.locator('.format-panel').waitFor();}
+ async function choose(name){
+  await openMenu();const outputs={'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'};
+  if(outputs[name]){await page.getByRole('combobox',{name:'Formato de salida',exact:true}).selectOption(outputs[name]);return;}
+  const target=page.getByRole('button',{name,exact:true});
+  if(!await target.isVisible()){
+   const group=['Seguir','Fijo','Mostrar todo'].includes(name)?'Encuadre':['Esencial','Estudio','Ambiente','Ventanas','Esquina','Presentación','30 / 70','40 / 60','50 / 50','Cámara y pantalla','Pantalla protagonista'].includes(name)?'Diseño':'Fondo';
+   if(await page.getByRole('button',{name:group,exact:true}).getAttribute('aria-expanded')!=='true')await page.getByRole('button',{name:group,exact:true}).click();
+  }
+  await target.click();
+ }
  async function ready(){await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');}
  await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Catálogo de prueba',exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('.final-video')?.readyState>=2);
@@ -61,7 +70,7 @@ try {
    await app.evaluate(({BrowserWindow},width)=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setMinimumSize(320,400);w.setSize(width,736);},width);
    await openMenu();await page.waitForTimeout(250);const bounds=await page.locator('.format-panel').evaluate(e=>{const r=e.getBoundingClientRect(),v=document.querySelector('.editor-player').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,videoRight:v.right,videoBottom:v.bottom};});
    assert.ok(bounds.left>=0&&bounds.right<=bounds.width+1,JSON.stringify(bounds));
-   assert.ok(bounds.width<=900?bounds.top>=bounds.videoBottom-1:bounds.left>=bounds.videoRight-1,JSON.stringify(bounds));
+   assert.ok(bounds.width<=820?bounds.top>=bounds.videoBottom-1:bounds.left>=bounds.videoRight-1,JSON.stringify(bounds));
    for(const theme of ['light','dark']){
      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);await choose('Cuadrado 1:1');await choose('Pantalla protagonista');
      const sizes=[];
@@ -78,7 +87,7 @@ try {
  }
  results.push('native popup and equal intermediate compact cards at 360/736/1024 in light/dark; no clarity switches');
  await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setSize(1024,800);});
- await page.getByRole('button',{name:'Cerrar formato',exact:true}).click();
+
  // Exercise the actual IPC export with Canvas PNG layers, cuts and the original audio.
  const selected=process.env.CATALOG_EXPORTS?.split(',');
  for(const item of formats.filter(item=>!selected||selected.includes(item.name))){

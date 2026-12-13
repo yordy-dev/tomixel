@@ -25,7 +25,7 @@ class VerticalPlayback {
   private renderWidth(format:EditorFormat) {
     const canvas=this.context.canvas;
     const [rw,rh]=outputRatios[format.output==='original'?'horizontal':format.output];
-    const fullscreen=document.fullscreenElement===canvas.parentElement,maxHeight=fullscreen?this.bounds.height:560;
+    const maxHeight=this.bounds.height||560;
     const visible=Math.max(1,Math.min(this.bounds.width,maxHeight*rw/rh));
     const width=`${visible}px`,height=`${visible*rh/rw}px`;
     if(canvas.style.width!==width)canvas.style.width=width;if(canvas.style.height!==height)canvas.style.height=height;

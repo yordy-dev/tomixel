@@ -1,10 +1,15 @@
 export interface Bounds { x:number; y:number; width:number; height:number }
+export const formatInspectorWidth=340,formatInspectorGap=12;
+export function inspectorWidth(requested:number,workspace=Infinity) {
+  const preferred=Number.isFinite(requested)?requested:formatInspectorWidth;
+  return Math.round(Math.max(300,Math.min(440,preferred,workspace-480-formatInspectorGap)));
+}
 export interface PlacementDisplay { id:number; workArea:Bounds }
 export interface PanelPlacement { displayId:number; right:number; top:number }
 export interface CameraPlacement { displayId:number; horizontal:'left'|'right'; vertical:'top'|'bottom'; edgeX:number; edgeY:number }
 export type PanelView='home'|'controller'|'settings'|'sources'|'library'|'preview'|'help';
 export interface WindowPositions { version:2; views:Partial<Record<PanelView,PanelPlacement>>; camera?:CameraPlacement }
-export const windowSizes:Record<string,[number,number]>={home:[360,480],'home-tutorial':[360,560],settings:[800,700],sources:[800,660],library:[800,700],preview:[980,820],help:[720,700],controller:[450,175],'controller-zoom':[560,475]};
+export const windowSizes:Record<string,[number,number]>={home:[360,480],'home-tutorial':[360,560],settings:[800,700],sources:[800,660],library:[800,700],preview:[1440,860],help:[720,700],controller:[450,175],'controller-zoom':[560,475]};
 const views:PanelView[]=['home','controller','settings','sources','library','preview','help'];
 const finite=(v:unknown):v is number=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1000000;
 const displayId=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v);

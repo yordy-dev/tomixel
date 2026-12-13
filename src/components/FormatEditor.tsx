@@ -1,7 +1,7 @@
-import {useEffect,useRef,useState,type CSSProperties,type RefObject} from 'react';
-import {RectangleVertical,UserRound,X} from 'lucide-react';
+import {useId,useState,type CSSProperties,type ReactNode} from 'react';
+import {ChevronDown,UserRound} from 'lucide-react';
 import {activeFraming,compactFormat,formatLayout,frameNames,withFraming,type EditorFormat,type FrameMode} from '../../shared/reframe';
-import {backgroundCss,changeHorizontalDesign,cornersAllowed,defaultHorizontal,designBackground,horizontalDesigns,outputNames,outputRatios,presetBackground,type Background,type CameraPosition,type HorizontalLayout,type PresentationOutput,type Rect} from '../../shared/presentation';
+import {backgroundCss,changeHorizontalDesign,cornersAllowed,defaultHorizontal,designBackground,gradients,horizontalDesigns,outputNames,outputRatios,presetBackground,type Background,type CameraPosition,type HorizontalLayout,type PresentationOutput,type Rect} from '../../shared/presentation';
 import {GradientEditor} from './GradientEditor';
 import '../presentation.css';
 
@@ -18,16 +18,13 @@ function positionLabel(position:CameraPosition,corners:boolean) {return (corners
 function PositionMap({position,corners,choose}:{position:CameraPosition;corners:boolean;choose:(next:CameraPosition)=>void}) {
   const edge=position.startsWith('top')?'top':'bottom',label=positionLabel(position,corners);
   const choices=corners?(['top-left','top-right','bottom-left','bottom-right'] as const):([`${edge}-left`,`${edge}-right`] as const);
-  return <div className="format-position"><span>Posición de cámara<small>{label}</small></span><div className="format-position-map" role="group" aria-label="Posición de cámara">{choices.map(p=><button key={p} aria-pressed={position===p} aria-label={positionLabel(p,corners)} title={positionLabel(p,corners)} data-position={p} data-corner={corners} onClick={()=>choose(p)}/>)}</div></div>;
+  return <div className="format-position"><div className="format-position-map" role="group" aria-label="Posición de cámara"><span className="format-position-screen" aria-hidden="true"><i/><i/><i/></span>{choices.map(p=><button key={p} aria-pressed={position===p} aria-label={positionLabel(p,corners)} title={positionLabel(p,corners)} data-position={p} data-corner={corners} onClick={()=>choose(p)}><UserRound size={19}/></button>)}</div><span className="format-position-description">{label}</span></div>;
 }
 type ControlsProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;tracking:boolean};
-function HorizontalControls({value,change}:ControlsProps) {
+function HorizontalDesigns({value,change}:ControlsProps) {
   const h=value.horizontal||defaultHorizontal();
   function update(next:HorizontalLayout){change({...value,output:'horizontal',horizontal:next});}
-  return <><span className="format-label">Diseño</span><div className="format-catalog">{horizontalDesigns.map(d=>{const next=changeHorizontalDesign(h,d.id),edit={...value,output:'horizontal' as const,horizontal:next};return <button key={d.id} aria-pressed={value.output==='horizontal'&&h.design===d.id} aria-label={d.name} onClick={()=>update(next)}><LayoutMiniature format={edit}/><span>{d.name}</span></button>;})}</div>
-    {h.design!=='esencial'&&<GradientEditor key={h.design} value={h.background} change={background=>update({...h,background})} reset={()=>update({...h,background:designBackground(h.design)})}/>}
-    <PositionMap position={h.position} corners={cornersAllowed(h.design)} choose={position=>update({...h,position})}/>
-  </>;
+  return <div className="format-catalog">{horizontalDesigns.map(d=>{const next=changeHorizontalDesign(h,d.id),edit={...value,output:'horizontal' as const,horizontal:next};return <button key={d.id} aria-pressed={value.output==='horizontal'&&h.design===d.id} aria-label={d.name} onClick={()=>update(next)}><LayoutMiniature format={edit}/><span>{d.name}</span></button>;})}</div>;
 }
 function CompactChoices({value,change}:ControlsProps) {
   if(value.output!=='portrait'&&value.output!=='square')return null;const output=value.output,c=compactFormat(value,output),share=output==='portrait'?40:50;
@@ -44,41 +41,49 @@ function CompactPosition({value,change}:ControlsProps) {
   const output=compactOutput(value);if(!output)return null;const compact=compactFormat(value,output);if(compact.composition!=='bubble')return null;
   return <PositionMap position={compact.position} corners choose={position=>change({...value,[output]:{...compact,position}})}/>;
 }
-function ReframedControls(props:ControlsProps) {
-  const {value,change,tracking}=props,output=value.output,background=reframedBackground(value);
-  function chooseBackground(next:Background){change(withBackground(value,next));}
-  return <><VerticalRatios {...props}/><CompactChoices {...props}/>
-    <span className="format-label">Encuadre</span><ModeChoices active={activeFraming(value).base} disabled={false} tracking={tracking} choose={base=>change(withFraming(value,{base}))}/>
-    {!tracking&&<p className="format-note">Sin trayectoria del cursor. Usa Fijo o Mostrar todo.</p>}
-    <GradientEditor key={output} value={background} change={chooseBackground} reset={()=>chooseBackground(presetBackground(output==='portrait'?'tiza':output==='square'?'plata':'grafito'))}/>
-    <CompactPosition {...props}/>
-  </>;
+const isHorizontal=(value:EditorFormat)=>value.output==='original'||value.output==='horizontal';
+function BackgroundControls({value,change}:ControlsProps) {
+  const h=value.horizontal||defaultHorizontal();
+  if(isHorizontal(value))return <GradientEditor key={h.design} value={h.background} change={background=>change({...value,output:'horizontal',horizontal:{...h,background}})} reset={()=>change({...value,output:'horizontal',horizontal:{...h,background:designBackground(h.design)}})}/>;
+  return <GradientEditor key={value.output} value={reframedBackground(value)} change={background=>change(withBackground(value,background))} reset={()=>change(withBackground(value,presetBackground(value.output==='portrait'?'tiza':value.output==='square'?'plata':'grafito')))}/>;
+}
+function CameraControls(props:ControlsProps) {
+  const {value,change}=props,h=value.horizontal||defaultHorizontal();
+  if(!isHorizontal(value))return <CompactPosition {...props}/>;
+  return <PositionMap position={h.position} corners={cornersAllowed(h.design)} choose={position=>change({...value,output:'horizontal',horizontal:{...h,position}})}/>;
+}
+function FramingControls({value,change,tracking}:ControlsProps) {
+  return <><ModeChoices active={activeFraming(value).base} disabled={false} tracking={tracking} choose={base=>change(withFraming(value,{base}))}/>{!tracking&&<p className="format-note">Sin trayectoria del cursor. Usa Fijo o Mostrar todo.</p>}</>;
 }
 const choices:Exclude<PresentationOutput,'original'>[]=['horizontal','vertical','portrait','square'];
 type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean};
-function OutputChoices({value,change,available}:MenuProps) {return <div className="format-output-choices" role="group" aria-label="Formato de salida">{choices.map(output=>{const ratio=outputRatios[output];return <button key={output} aria-label={`${outputNames[output]} ${ratio[0]}:${ratio[1]}`} aria-pressed={output===value.output||output==='horizontal'&&value.output==='original'} disabled={!available&&output!=='horizontal'} onClick={()=>change({...value,output:available?output:'original'})}><span className="format-ratio-shape" style={{aspectRatio:`${ratio[0]}/${ratio[1]}`}}/><span>{outputNames[output]}<small>{ratio[0]}:{ratio[1]}</small></span></button>;})}</div>;}
+function OutputChoices({value,change,available}:MenuProps) {const output=value.output==='original'?'horizontal':value.output,ratio=outputRatios[output];return <div className="format-output-select"><span className="format-ratio-shape" style={{aspectRatio:`${ratio[0]}/${ratio[1]}`}} aria-hidden="true"/><select aria-label="Formato de salida" value={output} onChange={event=>change({...value,output:available?event.target.value as PresentationOutput:'original'})}>{choices.map(next=><option key={next} value={next} disabled={!available&&next!=='horizontal'}>{outputNames[next]} {outputRatios[next].join(':')}</option>)}</select><ChevronDown size={16} aria-hidden="true"/></div>;}
+type Section='design'|'background'|'camera'|'framing';
+function InspectorSection({label,summary,open,toggle,children}:{label:string;summary:ReactNode;open:boolean;toggle:()=>void;children:ReactNode}) {
+  const id=useId();
+  return <section className="format-section"><h3><button id={`${id}-title`} className="format-section-toggle" aria-label={label} aria-expanded={open} aria-controls={id} onClick={toggle}><strong>{label}</strong><span className="format-section-summary">{summary}</span><ChevronDown size={16} className={open?'expanded':''} aria-hidden="true"/></button></h3><div id={id} className="format-section-content" role="region" aria-labelledby={`${id}-title`} hidden={!open}>{children}</div></section>;
+}
+function designName(value:EditorFormat) {
+  if(isHorizontal(value))return horizontalDesigns.find(d=>d.id===(value.horizontal||defaultHorizontal()).design)?.name;
+  if(value.output==='vertical')return `${value.cameraShare} / ${100-value.cameraShare}`;
+  return compactFormat(value,value.output==='square'?'square':'portrait').composition==='bubble'?'Pantalla protagonista':'Cámara y pantalla';
+}
+function InspectorSections(props:MenuProps) {
+  const {value}=props,[selected,setSelected]=useState<Section|null>('design'),h=value.horizontal||defaultHorizontal(),horizontal=isHorizontal(value),compact=compactOutput(value);
+  const background=horizontal?h.background:reframedBackground(value),hasBackground=!horizontal||h.design!=='esencial';
+  const hasCamera=horizontal||!!compact&&compactFormat(value,compact).composition==='bubble';
+  const sections:{id:Section;label:string;summary:ReactNode;content:ReactNode}[]=[{id:'design',label:'Diseño',summary:<><LayoutMiniature format={value}/><span>{designName(value)}</span></>,content:horizontal?<HorizontalDesigns {...props}/>:<><VerticalRatios {...props}/><CompactChoices {...props}/></>}];
+  if(hasBackground)sections.push({id:'background',label:'Fondo',summary:<><i className="format-background-chip" style={{background:backgroundCss(background)}}/><span>{gradients.find(g=>g.id===background.preset)?.name||'Personalizado'}</span><i className="format-color-wheel"/></>,content:<BackgroundControls {...props}/>});
+  if(hasCamera)sections.push({id:'camera',label:'Cámara',summary:<><UserRound size={18}/><span>{positionLabel(horizontal?h.position:compactFormat(value,compact!).position,horizontal?cornersAllowed(h.design):true)}</span></>,content:<CameraControls {...props}/>});
+  if(!horizontal)sections.push({id:'framing',label:'Encuadre',summary:<span>{frameNames[activeFraming(value).base]}</span>,content:<FramingControls {...props}/>});
+  const active=selected===null?null:sections.some(s=>s.id===selected)?selected:'design';
+  return <div className="format-inspector-sections">{sections.map(s=><InspectorSection key={s.id} label={s.label} summary={s.summary} open={active===s.id} toggle={()=>setSelected(active===s.id?null:s.id)}>{s.content}</InspectorSection>)}</div>;
+}
 function FormatFields(props:MenuProps) {
-  const {value,change,available,disabled,tracking}=props,horizontal=value.output==='original'||value.output==='horizontal';
-  return <fieldset className="format-fields" disabled={disabled}><OutputChoices {...props}/>
-    {!available?<p className="format-note">Para separar cámara y pantalla, graba una toma nueva con cámara activada. Esta grabación conserva el original.</p>:horizontal?<HorizontalControls value={value} change={change} tracking={tracking}/>:<ReframedControls value={value} change={change} tracking={tracking}/>}
+  return <fieldset className="format-fields" disabled={props.disabled}><OutputChoices {...props}/>
+    {!props.available?<p className="format-note">Para separar cámara y pantalla, graba una toma nueva con cámara activada. Esta grabación conserva el original.</p>:<InspectorSections {...props}/>}
   </fieldset>;
 }
-export function FormatMenu({open,toggle,disabled,button}:{open:boolean;toggle:()=>void;disabled:boolean;button:RefObject<HTMLButtonElement|null>}) {
-  return <button ref={button} className="secondary format-toggle" aria-label="Formato" aria-expanded={open} aria-controls="editor-format-panel" disabled={disabled&&!open} onClick={toggle}><RectangleVertical size={17}/>Formato</button>;
-}
-export function FormatPanel(props:MenuProps&{open:boolean;close:()=>void}) {
-  const [retained,setRetained]=useState(props.open),close=useRef(props.close);close.current=props.close;
-  useEffect(()=>{
-    if(props.open){setRetained(true);return;}
-    const timer=window.setTimeout(()=>setRetained(false),220);return()=>window.clearTimeout(timer);
-  },[props.open]);
-  useEffect(()=>{
-    if(!props.open)return;
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();close.current();}};
-    document.addEventListener('keydown',escape);return()=>document.removeEventListener('keydown',escape);
-  },[props.open]);
-  return <div className="format-panel-slot" aria-hidden={!props.open} inert={!props.open}><aside id="editor-format-panel" className="format-menu format-panel" role="region" aria-label="Formato de salida">{(props.open||retained)&&<>
-    <div className="format-title"><strong>Formato</strong><button className="icon-button" aria-label="Cerrar formato" onClick={props.close}><X size={17}/></button></div>
-    <div className="format-popover"><FormatFields {...props}/></div>
-  </>}</aside></div>;
+export function FormatPanel(props:MenuProps) {
+  return <aside id="editor-format-panel" className="format-menu format-panel" role="region" aria-label="Formato de salida"><div className="format-title"><strong>Formato</strong></div><div className="format-popover"><FormatFields {...props}/></div></aside>;
 }

@@ -48,3 +48,16 @@ test('Missing or scaled displays adapt temporarily without losing the saved moni
  assert.ok(r.x>=-800&&r.y>=0&&r.x+r.width<=-160&&r.y+r.height<=480);
  const invalid=p.loadWindowPositions({version:2,views:{home:{displayId:2,right:NaN,top:Infinity}},camera:{edgeX:-99}});assert.deepEqual(invalid.views,{});assert.equal(invalid.camera,undefined);
 });
+
+test('Permanent editor stays within the active monitor without shrinking other windows',()=>{
+ for(const area of [display.workArea,other.workArea,{x:0,y:0,width:1280,height:720}]){
+  const r=p.panelBounds('preview',undefined,{id:1,workArea:area});
+  assert.equal(r.width,Math.min(1440,area.width));assert.equal(r.height,Math.min(860,area.height));
+  assert.ok(r.x>=area.x&&r.y>=area.y&&r.x+r.width<=area.x+area.width&&r.y+r.height<=area.y+area.height);
+ }
+ assert.deepEqual(p.windowSizes.home,[360,480]);assert.deepEqual(p.windowSizes.settings,[800,700]);
+});
+test('Inspector resizing limits retain useful video space and reject corrupt preferences',()=>{
+ assert.equal(p.inspectorWidth(NaN),340);assert.equal(p.inspectorWidth(100),300);assert.equal(p.inspectorWidth(900),440);
+ assert.equal(p.inspectorWidth(440,820),328);assert.equal(p.inspectorWidth(340,1200),340);
+});

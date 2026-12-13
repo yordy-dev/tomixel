@@ -21,18 +21,18 @@ try{
  assert.equal(await page.locator('.preview-workspace').count(),1,'Formato debe convivir con el video en un espacio reservado');
  await page.evaluate(()=>{window.workspaceMaster=document.querySelector('.final-video');window.workspaceMaster.currentTime=1;});
  const nativeBounds=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')).getBounds());
- await page.getByRole('button',{name:'Formato',exact:true}).click();await page.getByRole('region',{name:'Formato de salida',exact:true}).waitFor();await page.waitForTimeout(250);
+ await page.getByRole('region',{name:'Formato de salida',exact:true}).waitFor();await page.waitForTimeout(250);
  const boxes=()=>page.evaluate(()=>{const v=document.querySelector('.editor-player').getBoundingClientRect(),p=document.querySelector('.format-panel').getBoundingClientRect();return {video:{left:v.left,right:v.right,top:v.top,bottom:v.bottom},panel:{left:p.left,right:p.right,top:p.top,bottom:p.bottom},width:innerWidth};});
  let b=await boxes();assert.ok(b.panel.left>=b.video.right-1,JSON.stringify(b));
  assert.deepEqual(await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')).getBounds()),nativeBounds);
  await page.locator('.editor-player').hover();await page.getByRole('button',{name:'Reproducir o pausar',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('.final-video').paused);
- assert.equal(await page.getByRole('button',{name:'Formato',exact:true}).getAttribute('aria-expanded'),'true');
- await page.getByRole('button',{name:'Vertical 9:16',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
+ assert.equal(await page.locator('.format-panel').isVisible(),true);
+ await page.getByRole('combobox',{name:'Formato de salida'}).selectOption('vertical');await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
  assert.equal(await page.evaluate(()=>document.querySelector('.final-video')===window.workspaceMaster),true,'Abrir Formato y elegir diseño no debe remontar el video');
  await page.locator('.final-video').evaluate(v=>v.pause());
  for(const name of ['Horizontal 16:9','Vertical 9:16','Retrato 4:5','Cuadrado 1:1']){
-  await page.getByRole('button',{name,exact:true}).click();
-  if(name==='Horizontal 16:9')await page.getByRole('button',{name:'Presentación',exact:true}).click();
+  await page.getByRole('combobox',{name:'Formato de salida'}).selectOption({'Horizontal 16:9':'horizontal','Vertical 9:16':'vertical','Retrato 4:5':'portrait','Cuadrado 1:1':'square'}[name]);
+  if(name==='Horizontal 16:9'){const design=page.getByRole('button',{name:'Diseño',exact:true});if(await design.getAttribute('aria-expanded')!=='true')await design.click();await page.getByRole('button',{name:'Presentación',exact:true}).click();}
   const panel=page.getByRole('region',{name:'Formato de salida',exact:true});
   assert.equal(await panel.getByText('Salida MP4',{exact:true}).count(),0);assert.equal(await panel.getByRole('button',{name:'Usar original',exact:true}).count(),0);
   assert.equal(await panel.getByLabel('Texto de presentación').count(),0);assert.equal(await panel.getByText('Texto opcional',{exact:true}).count(),0);
@@ -43,9 +43,9 @@ try{
   await app.evaluate(({BrowserWindow},width)=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setMinimumSize(320,400);w.setSize(width,820);},width);await page.waitForFunction(width=>innerWidth===width,width);await page.waitForTimeout(300);b=await boxes();
   assert.ok(b.panel.top>=b.video.bottom-1,JSON.stringify(b));assert.ok(b.panel.left>=0&&b.panel.right<=width+1,JSON.stringify(b));
  }
- await page.keyboard.press('Escape');await page.waitForTimeout(250);assert.equal(await page.getByRole('button',{name:'Formato',exact:true}).getAttribute('aria-expanded'),'false');
- assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('aria-label')),'Formato');
- results.push('Panel inferior en ventanas estrechas; Escape cierra y devuelve el foco');
+ await page.keyboard.press('Escape');await page.waitForTimeout(250);assert.equal(await page.locator('.format-panel').isVisible(),true);
+
+ results.push('Inspector integrado en ventanas estrechas; Escape conserva el panel');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.locator('.editor-player').evaluate(el=>{el.blur();document.activeElement?.blur();el.dispatchEvent(new MouseEvent('mouseleave',{bubbles:true}));});
  await page.mouse.move(2,2);await page.waitForTimeout(300);

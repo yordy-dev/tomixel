@@ -215,6 +215,7 @@ export class Windows {
     if (this.lastPage === page) return;
     if (page !== 'countdown' && !windowSizes[page]) return;
     this.lastPage = page;
+    this.main.setResizable(page==='preview');
     if (page === 'countdown') {
       this.controllerPinned = true;
       this.main.setBounds(screen.getDisplayMatching(this.main.getBounds()).bounds);
