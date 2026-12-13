@@ -37,4 +37,12 @@ Base: `cf920b1`; archivos seguidos limpios, propuestas sin seguimiento preservad
 - [x] Corregir el radio de Esencial y Ambiente en las miniaturas, respetando tamaño y posición; conservar la referencia circular de Esquina y las demás geometrías.
 - [x] Verificar varios anchos del inspector y las proporciones reales de las figuras; no modificar cámara ni video compuesto.
 - [x] Preparar versión 1.8.2 con el editor aprobado, compilar, empaquetar, comprobar el ejecutable y contenido del instalador.
-- [ ] Subir código y etiqueta a GitHub; crear Release con instalador y SHA-256, verificar descarga pública y dejar la app actualizada abierta.
+- [x] Subir código y etiqueta a GitHub; crear Release con instalador y SHA-256, verificar descarga pública y dejar la app actualizada abierta.
+
+## Igualar diámetro de miniaturas y actualización 1.8.3
+
+Base: `00e47f1`. La 1.8.2 quedó publicada y verificada. El usuario pidió después que Esencial tenga también el mismo tamaño que Ambiente y Esquina. Solo se ajustan las miniaturas del catálogo, preservando sus anclajes; no las cámaras de los videos.
+
+- [x] Usar el diámetro de referencia de Esquina en las tres miniaturas y conservar la esquina original.
+- [x] Comprobar igualdad de tamaño y circularidad con el inspector estrecho y ancho.
+- [ ] Compilar y publicar 1.8.3 con todos los cambios aprobados; verificar instalador, descarga pública y app abierta.

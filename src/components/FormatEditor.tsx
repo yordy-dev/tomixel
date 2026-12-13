@@ -11,8 +11,15 @@ export function ModeChoices({active,disabled,tracking,choose}:{active?:FrameMode
   return <div className="format-modes">{modes.map(mode=><button key={mode} aria-pressed={active===mode} disabled={disabled||mode==='follow'&&!tracking} onClick={()=>choose(mode)}>{frameNames[mode]}</button>)}</div>;
 }
 function rectStyle(r:Rect,width:number,height:number):CSSProperties {return {left:`${r.x/width*100}%`,top:`${r.y/height*100}%`,width:`${r.width/width*100}%`,height:`${r.height/height*100}%`};}
+function miniatureLayout(format:EditorFormat) {
+  const layout=formatLayout(format,320),h=format.horizontal||defaultHorizontal();
+  if((format.output!=='original'&&format.output!=='horizontal')||!cornersAllowed(h.design))return layout;
+  const diameter=formatLayout({...format,horizontal:{...h,design:'esquina'}},320).camera.width,r=layout.camera;
+  const camera={width:diameter,height:diameter,x:h.position.endsWith('left')?r.x:r.x+r.width-diameter,y:h.position.startsWith('top')?r.y:r.y+r.height-diameter};
+  return {...layout,camera,cameraRadius:diameter/2};
+}
 function LayoutMiniature({format}:{format:EditorFormat}) {
-  const layout=formatLayout(format,320),camera=rectStyle(layout.camera,layout.width,layout.height),screen=rectStyle(layout.screen,layout.width,layout.height);
+  const layout=miniatureLayout(format),camera=rectStyle(layout.camera,layout.width,layout.height),screen=rectStyle(layout.screen,layout.width,layout.height);
   return <span className="format-miniature" style={{background:backgroundCss(layout.background),aspectRatio:`${layout.width}/${layout.height}`}} aria-hidden="true"><span className="format-mini-screen" style={{...screen,borderRadius:layout.screenRadius/4}}><svg viewBox="0 0 120 68" preserveAspectRatio="none"><rect width="120" height="9" fill="#edf0f4"/><circle cx="6" cy="4.5" r="1.4" fill="#aeb8c6"/><circle cx="11" cy="4.5" r="1.4" fill="#c6ced8"/><rect x="10" y="19" width="58" height="4" rx="2" fill="#6f87a8"/><rect x="10" y="29" width="45" height="2.5" rx="1" fill="#c2ccd8"/><rect x="10" y="36" width="37" height="2.5" rx="1" fill="#c2ccd8"/><rect x="10" y="47" width="43" height="12" rx="2" fill="#edf2f7"/><path d="M76 54V23M76 54h33M79 47l8-10 7 5 13-18" fill="none" stroke="#8097b7" strokeWidth="2"/></svg></span><span className="format-mini-camera" style={{...camera,borderRadius:`${layout.cameraRadius/layout.camera.width*100}% / ${layout.cameraRadius/layout.camera.height*100}%`}}><UserRound/></span></span>;
 }
 function positionLabel(position:CameraPosition,corners:boolean) {return (corners?(position.startsWith('top')?'Arriba a la ':'Abajo a la '):'A la ')+(position.endsWith('left')?'izquierda':'derecha');}

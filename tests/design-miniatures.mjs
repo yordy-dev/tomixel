@@ -20,12 +20,16 @@ try{
  const application=await app.evaluate(({app})=>({packaged:app.isPackaged,version:app.getVersion()}));
  if(process.env.TOMIXEL_EXECUTABLE){assert.equal(application.packaged,true);assert.equal(application.version,JSON.parse(await fs.readFile('package.json','utf8')).version);}
  const measurements=[],anchors=new Map();
+ for(const corner of ['Abajo a la izquierda','Arriba a la derecha','Arriba a la izquierda','Abajo a la derecha']){
+  await page.getByRole('button',{name:'Cámara',exact:true}).click();await page.getByRole('button',{name:corner,exact:true}).click();await page.getByRole('button',{name:'Diseño',exact:true}).click();
  for(const key of ['Home','End']){
   const divider=page.getByRole('separator',{name:'Ancho de Formato'});await divider.focus();await page.keyboard.press(key);
   for(const name of ['Esencial','Ambiente','Esquina']){
    const value=await page.getByRole('button',{name,exact:true}).locator('.format-mini-camera').evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {width:r.width,height:r.height,radius:s.borderTopLeftRadius,left:el.style.left,top:el.style.top};});
-   measurements.push({key,name,...value});if(anchors.has(name))assert.deepEqual([value.left,value.top],anchors.get(name));else anchors.set(name,[value.left,value.top]);assert.ok(Math.abs(value.width-value.height)<.5,JSON.stringify({name,...value}));assert.equal(value.radius,'50%',JSON.stringify({name,...value}));
+   measurements.push({corner,key,name,...value});const anchor=`${corner}/${name}`;if(anchors.has(anchor))assert.deepEqual([value.left,value.top],anchors.get(anchor));else anchors.set(anchor,[value.left,value.top]);assert.ok(Math.abs(value.width-value.height)<.5,JSON.stringify({name,...value}));assert.equal(value.radius,'50%',JSON.stringify({name,...value}));
   }
+  const sizes=measurements.filter(m=>m.key===key&&m.corner===corner);assert.ok(sizes.every(m=>Math.abs(m.width-sizes[0].width)<.5),JSON.stringify(sizes));
+ }
  }
  await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,application,measurements},null,2));console.log('PASS design miniature circles:',output);
 }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

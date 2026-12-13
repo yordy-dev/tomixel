@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.8.3 - 2026-12-13
+
+- Miniaturas de Esencial, Ambiente y Esquina con el mismo diámetro de cámara, tomando Esquina como referencia y manteniendo sus anclajes originales.
+- La corrección solo afecta al catálogo de diseños; se mantienen la cámara y la composición del video.
+- Incluye todos los cambios aprobados del editor publicados en 1.8.2.
+
 ## 1.8.2 - 2026-12-13
 
 - Editor final ampliado con inspector de Formato integrado, selector visual y diseños más legibles.
