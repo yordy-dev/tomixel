@@ -41,6 +41,7 @@
 .format-catalog [aria-pressed=true] { border-color:var(--coral); box-shadow:0 0 0 1px var(--coral); background:color-mix(in srgb,var(--coral) 7%,var(--surface)); }
 .format-catalog [aria-pressed=true]::after { content:'✓'; position:absolute; display:grid; place-items:center; width:16px; height:16px; top:8px; right:8px; color:white; background:var(--coral); border-radius:50%; font-size:10px; }
 .format-miniature { display:block; position:relative; width:100%; overflow:hidden; border-radius:5px; margin-bottom:7px; }
+.format-catalog:not(.format-reframed-designs) .format-miniature { flex:none; width:min(100%,160px); margin-bottom:0; }
 .format-mini-screen { display:block; position:absolute; background:#fafbfc; border:1px solid #dde1e5; box-shadow:0 1px 3px #0002; overflow:hidden; }
 .format-mini-screen > svg { display:block; width:100%; height:100%; }
 .format-mini-camera { position:absolute; display:flex; align-items:center; justify-content:center; color:#4d6578; background:#ccdce2; border:1.5px solid white; overflow:hidden; }

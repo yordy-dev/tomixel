@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 1.8.2 - 2026-12-13
+
+- Editor final ampliado con inspector de Formato integrado, selector visual y diseños más legibles.
+- Video, línea temporal, cortes y Encuadre comparten la altura disponible sin desplazamiento vertical general en los tamaños comprobados. Formato conserva su desplazamiento interno.
+- Nombre editable, Guardar borrador, Descargar MP4 y Más opciones ordenados en la cabecera.
+- Barra de reproducción integrada entre los controles y pantalla completa; datos en las esquinas y controles con desvanecido suave.
+- Nitidez automática en los cuatro formatos; se retiran opciones y textos de salida redundantes, sin cambiar los diseños ni proporciones aprobados.
+- Miniaturas de cámara de Esencial y Ambiente circulares como Esquina, sin alterar posiciones, tamaños ni el video final.
+- Se conservan audio, grabación, zoom, cámara, teleprompter, cortes, borradores y preferencias existentes.
+
 ## 1.8.1 - 2026-12-11
 
 ### Mejorado

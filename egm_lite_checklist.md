@@ -29,3 +29,12 @@ Base: `77f187b`. Archivos seguidos sin cambios al iniciar; solo propuestas antig
 - [x] Distribuir video, línea de edición y Encuadre dentro de la altura disponible; conservar selección, deshacer, precisión, lista de cortes y acceso a todos los controles. Permitir scroll interno solo donde el contenido lo necesite.
 - [x] Comprobar tamaños de escritorio, cuatro formatos, selecciones y muchos cortes; verificar sin ocultar controles ni cambiar grabación/audio/zoom/teleprompter.
 - [x] Compilar, ejecutar pruebas afectadas, documentar evidencia, conservar una copia actualizada abierta y guardar los cambios autorizados.
+
+## Miniaturas y publicación aprobadas
+
+Base: `cf920b1`; archivos seguidos limpios, propuestas sin seguimiento preservadas. El usuario confirmó que el problema está solo en las miniaturas, y autorizó publicar todo lo aprobado con instalador Windows en Releases.
+
+- [x] Corregir el radio de Esencial y Ambiente en las miniaturas, respetando tamaño y posición; conservar la referencia circular de Esquina y las demás geometrías.
+- [x] Verificar varios anchos del inspector y las proporciones reales de las figuras; no modificar cámara ni video compuesto.
+- [x] Preparar versión 1.8.2 con el editor aprobado, compilar, empaquetar, comprobar el ejecutable y contenido del instalador.
+- [ ] Subir código y etiqueta a GitHub; crear Release con instalador y SHA-256, verificar descarga pública y dejar la app actualizada abierta.
