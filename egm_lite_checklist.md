@@ -64,4 +64,4 @@ Base: `04e0e3e`; archivos seguidos limpios y propuestas sin seguimiento conserva
 - [x] Usar la geometría nativa para la burbuja grabada y el mismo dato inicial en Esencial, Ambiente y Esquina, en vista previa y exportación; mantener miniaturas y otros diseños.
 - [x] Usar un tamaño pequeño estable en grabaciones antiguas sin ese dato; no adivinarlo a partir de ajustes actuales.
 - [x] Verificar captura de metadatos, tamaños pequeño/mediano/grande, persistencia, composiciones y MP4 reales. No alterar audio, zoom ni teleprompter.
-- [ ] Preparar una actualización, comprobar instalador y descarga y dejar abierta la app corregida. Los cambios de tamaño durante una toma conservan su comportamiento en el original; estas plantillas usan el tamaño de inicio guardado.
+- [x] Preparar una actualización, comprobar instalador y descarga y dejar abierta la app corregida. Los cambios de tamaño durante una toma conservan su comportamiento en el original; estas plantillas usan el tamaño de inicio guardado.
