@@ -61,7 +61,7 @@ try {
   results.preview.push({design,...preview});assert.ok(preview.after>preview.before+.4,JSON.stringify({design,...preview}));
   for(const mode of ['before','after',...(design==='estudio'?['detail']:[])]){
    const format=edit,plan=mode==='detail'?presentationExportPlan(format,'1080p',meta):{width:1920,height:1080},width=plan.width,dir=path.join(output,`${design}-${mode}`);await fs.mkdir(dir);
-   const assets=await page.evaluate(async({format,width})=>{const a=await window.After.makePresentationAssets(format,width);return Object.fromEntries(Object.entries(a).map(([k,v])=>[k,v instanceof ArrayBuffer?Array.from(new Uint8Array(v)):v]));},{format,width});
+   const assets=await page.evaluate(async({format,width,meta})=>{const a=await window.After.makePresentationAssets(format,width,meta);return Object.fromEntries(Object.entries(a).map(([k,v])=>[k,v instanceof ArrayBuffer?Array.from(new Uint8Array(v)):v]));},{format,width,meta});
    for(const [key,file] of [['base','background.png'],['decoration','decoration.png'],['screenMask','screen-mask.png'],['cameraMask','camera-mask.png']])await fs.writeFile(path.join(dir,file),Buffer.from(assets[key]));
    await fs.writeFile(path.join(dir,'cursor.cmd'),cropCommands(meta,format,width));
    const graph=mode==='before'?beforeGraph:afterGraph,segments=[{start:0,end:.5},{start:1,end:2}];await fs.writeFile(path.join(dir,'filters.txt'),graph.presentationGraph(meta,format,width,segments,true,''));

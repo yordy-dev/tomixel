@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.8.5 - 2026-12-14
+
+- Cada toma conserva el tamaño inicial de cámara y su proporción nativa de pantalla, de forma independiente de los ajustes posteriores.
+- Esencial, Ambiente y Esquina respetan ese tamaño en la vista previa y el MP4. Las tomas antiguas sin ese dato usan un tamaño pequeño estable.
+- La burbuja del video original usa la geometría nativa en lugar de porcentajes fijos para pequeño, mediano y grande.
+- Las miniaturas y los otros diseños mantienen su aspecto aprobado. Sin cambios en audio, zoom o teleprompter.
+
 ## 1.8.4 - 2026-12-13
 
 - Cámara real de Esencial y Ambiente con el mismo diámetro de Esquina en la vista previa y el MP4, conservando los márgenes de la esquina elegida.

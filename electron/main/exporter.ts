@@ -100,7 +100,7 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
       const audio = await hasAudio(input), width = presentationExportPlan(format,resolution,meta).width;
       await fs.writeFile(path.join(workspace, 'cursor.cmd'), cropCommands(meta, format, width));
       const legacy=assetsInput===undefined&&format.output==='vertical'&&!format.verticalBackground;
-      if(!legacy)await writePresentationAssets(workspace,format,width,assetsInput);
+      if(!legacy)await writePresentationAssets(workspace,format,width,assetsInput,meta);
       await fs.writeFile(path.join(workspace, 'filters.txt'), legacy?verticalGraph(meta,format,width,segments,audio,audioFilter):presentationGraph(meta,format,width,segments,audio,audioFilter));
       const images=legacy?[]:presentationInputs(workspace,Math.min(60,Math.max(1,meta.fps||30)));
       await run(['-hide_banner','-loglevel','error','-y','-i',input,'-i',store.getSourcePath(recording.id,'screen'),'-i',store.getSourcePath(recording.id,'camera'),...images,'-filter_complex_threads','2','-filter_complex_script',path.join(workspace,'filters.txt'),'-map','[vout]',...(audio?['-map','[aout]']:[]),'-threads','4',...encode],outputDuration,progress,signal,workspace);

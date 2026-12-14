@@ -1,3 +1,4 @@
+import type {RecordedCameraBubble} from '../../shared/camera-size';
 import type {CaptureArea,CursorState,Settings} from '../../shared/types';
 import {unit,type ReframeSources} from '../../shared/reframe';
 import {recordingBitrate} from './media-quality';
@@ -23,7 +24,8 @@ export class ReframeCapture {
       }
     }catch(reason){this.fail(reason);}
   }
-  async start(id:string,visible:boolean) {
+  async start(id:string,visible:boolean,cameraBubble?:RecordedCameraBubble) {
+    if(cameraBubble)this.metadata.cameraBubble={...cameraBubble};
     this.id=id;if(this.failed)return;
     try{for(const source of this.sources)await source.open(id);this.cameraVisible(visible);}catch(reason){this.fail(reason);}
   }

@@ -15,7 +15,7 @@ await fs.writeFile(path.join(profile,'settings.json'),JSON.stringify({schemaVers
 const fixture=(await fs.readdir('test-results')).filter(p=>p.startsWith('vertical-export-')).sort().at(-1);assert.ok(fixture,'Run vertical-export first');
 for(const kind of ['screen','camera'])await fs.copyFile(path.join('test-results',fixture,`${kind}.webm`),path.join(root,'.sources',id,`${kind}.webm`));
 await fs.copyFile(path.join('test-results',fixture,'main.webm'),path.join(root,'recordings',`${id}.webm`));
-const meta={version:1,duration:6,screen:{width:960,height:540},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,fps:30,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5},{time:4,x:0,y:.5},{time:6,x:1,y:.5}]};
+const meta={version:1,duration:6,...(process.env.CAMERA_BUBBLE?{cameraBubble:JSON.parse(process.env.CAMERA_BUBBLE)}:{}),screen:{width:960,height:540},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,fps:30,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5},{time:4,x:0,y:.5},{time:6,x:1,y:.5}]};
 await fs.writeFile(path.join(root,'.sources',id,'sources.json'),JSON.stringify(meta));
 await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'Catálogo de prueba',filename:`${id}.webm`,duration:6,size:100000,saved:true,hasSources:true,cuts:[{start:.5,end:1}],createdAt:new Date().toISOString()}]));
 await build({entryPoints:['shared/reframe.ts'],outfile:path.join(output,'model.cjs'),bundle:true,platform:'node',format:'cjs'});
@@ -102,7 +102,7 @@ try {
      // Geometry is supplied separately below; return dimensions for exact export-normalized probes.
      return {width:c.width,height:c.height};
    },f);
-   const layout=formatLayout(f,points.width),cx=layout.camera.x+layout.camera.width/2,cy=layout.camera.y+layout.camera.height/2;
+   const layout=formatLayout(f,points.width,meta),cx=layout.camera.x+layout.camera.width/2,cy=layout.camera.y+layout.camera.height/2;
    const samplePoints=[[cx,cy],[layout.screen.x+layout.screen.width/2,layout.screen.y+layout.screen.height/2],[3,3],[layout.camera.x+2,layout.camera.y+2]];
    const before=await canvas.evaluate((c,ps)=>ps.map(([x,y])=>[...c.getContext('2d').getImageData(Math.round(x),Math.round(y),1,1).data].slice(0,3)),samplePoints);
    assert.ok(before[0][0]>190&&before[0][1]>190&&before[0][2]<40,`${item.name}: camera preview ${before[0]}, canvas ${points.width}x${points.height}, camera ${cx},${cy}`);
@@ -121,7 +121,7 @@ try {
    samplePoints.forEach(([x,y],i)=>{const px=Math.round(x*w/points.width),py=Math.round(y*h/points.height),at=(py*w+px)*3,rgb=[...decoded.stdout.subarray(at,at+3)];assert.ok(rgb.every((v,j)=>Math.abs(v-before[i][j])<35),`${item.name}: sample ${i} export ${rgb} preview ${before[i]}`);});
    if(previewCameraWidth!==undefined){
      const row=Math.round(cy*h/points.height);let exportedCameraWidth=0;for(let x=0;x<w;x++){const at=(row*w+x)*3;if(decoded.stdout[at]>180&&decoded.stdout[at+1]>180&&decoded.stdout[at+2]<70)exportedCameraWidth++;}
-     const expected=formatLayout(f,w).camera.width;assert.ok(Math.abs(exportedCameraWidth-expected)<=4,`${item.name}: actual MP4 camera ${exportedCameraWidth}, expected ${expected}`);
+     const expected=formatLayout(f,w,meta).camera.width;assert.ok(Math.abs(exportedCameraWidth-expected)<=4,`${item.name}: actual MP4 camera ${exportedCameraWidth}, expected ${expected}`);
      cameraWidths.push({design:item.name,previewCameraWidth,previewFrameWidth:points.width,exportedCameraWidth,exportFrameWidth:w,expected});
    }
    if(item.name==='vertical-follow'){

@@ -417,7 +417,7 @@ export class RecorderEngine {
       this.recorder = new MediaRecorder(output, { mimeType: mime, videoBitsPerSecond: recordingBitrate(width, height, this.settings.screenFps, this.settings.quality), audioBitsPerSecond: 192000 });
       const id = await window.desktop.begin(); pendingId = id;
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
-      await this.reframeCapture?.start(id,this.value.camera);
+      await this.reframeCapture?.start(id,this.value.camera,this.compositor.cameraBubbleState);
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
       this.queue = Promise.resolve(); this.pendingBytes = 0; this.writeError = '';
       const recorder = this.recorder;

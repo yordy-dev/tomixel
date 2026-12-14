@@ -1,9 +1,10 @@
+import {CAMERA_WINDOW_SIZES,cameraBubbleAtHeight,type BubblePosition,type CameraSize} from '../../shared/camera-size';
 import { app, BrowserWindow, screen } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Settings } from '../../shared/types';
-import {cameraBounds,cameraNormalized,cameraPreference,fitWindow,loadWindowPositions,panelBounds,panelPreference,panelView,placementDisplay,windowSizes,type Bounds,type WindowPositions} from '../../shared/window-positions';
+import {cameraBounds,cameraNormalized,cameraPreference,fitWindow,loadWindowPositions,panelBounds,panelPreference,panelView,placementDisplay,windowSizes,type Bounds,type PlacementDisplay,type WindowPositions} from '../../shared/window-positions';
 
 export const devURL = !process.env.LOCAL_RECORDER_PACKAGED_TEST && process.env.VITE_DEV_SERVER_URL === 'http://127.0.0.1:5173' ? process.env.VITE_DEV_SERVER_URL : undefined;
 export const entry = path.join(__dirname, '../dist/index.html');
@@ -25,7 +26,7 @@ export class Windows {
   private bubbleFullscreen = false;
   private forceBubbleFullscreen = false;
   private resizingBubble = false;
-  private bubblePosition = { x: 0, y: 1 };
+  private bubblePosition:BubblePosition = { x: 0, y: 1 };
   private positionsSaveTimer: NodeJS.Timeout | null = null;
   private watchingDisplays = false;
   private bubblePreferences: Settings | null = null;
@@ -231,14 +232,17 @@ export class Windows {
     else if (!this.mainHiddenByUser) { if (controller) this.refreshProtection(this.main); this.main.showInactive(); if (this.controllerPinned) this.reinforceOverlay(this.main); }
   }
   bubbleSettings(s: Settings): Settings { return this.forceBubbleFullscreen ? { ...s, cameraView: 'fullscreen' } : s; }
+  private bubblePlacement(bounds:Bounds,display:PlacementDisplay,size:CameraSize):BubblePosition {
+    return {...cameraNormalized(bounds,display),cameraBubble:cameraBubbleAtHeight(size,screen.getDisplayMatching(bounds).bounds.height,bounds.width-2)};
+  }
   getBubblePosition(s: Settings) {
-    const display = this.displayFor(this.positions.camera),size = { small: 202, medium: 290, large: 360 }[s.size];
-    return cameraNormalized(cameraBounds(this.positions.camera, size, display), display);
+    const display = this.displayFor(this.positions.camera),size = CAMERA_WINDOW_SIZES[s.size];
+    return this.bubblePlacement(cameraBounds(this.positions.camera, size, display),display,s.size);
   }
   private rememberCamera(bounds: Bounds) {
     const display = screen.getDisplayMatching(bounds);
     this.positions.camera = cameraPreference(bounds, display);
-    this.bubblePosition = cameraNormalized(bounds, display);
+    this.bubblePosition = this.bubblePlacement(bounds,display,this.bubblePreferences?.size||'small');
     this.queuePositions(); this.main.webContents.send('bubble-position', this.bubblePosition);
   }
   moveBubble(delta: { x: number; y: number }) {
@@ -252,9 +256,9 @@ export class Windows {
     this.forceBubbleFullscreen = forceFullscreen;
     if (this.camera) { this.updateBubble(s); return; }
     this.bubblePreferences = s;
-    const display = this.displayFor(this.positions.camera),size = { small: 202, medium: 290, large: 360 }[s.size];
+    const display = this.displayFor(this.positions.camera),size = CAMERA_WINDOW_SIZES[s.size];
     const bounds = cameraBounds(this.positions.camera, size, display);
-    this.bubblePosition = cameraNormalized(bounds, display);
+    this.bubblePosition = this.bubblePlacement(bounds,display,this.bubblePreferences?.size||'small');
     this.camera = this.create(bounds.width, bounds.height, true);
     this.pinOverlay(this.camera); this.camera.setSkipTaskbar(true); this.camera.setBounds(bounds);
     this.updateBubble(s);
@@ -277,10 +281,10 @@ export class Windows {
         this.camera.setBounds({ x: display.x + Math.round((display.width-width)/2), y: display.y + Math.round((display.height-height)/2), width, height });
       } else {
         this.bubbleFullscreen = false;
-        const display = this.displayFor(this.positions.camera),size = { small: 202, medium: 290, large: 360 }[s.size];
+        const display = this.displayFor(this.positions.camera),size = CAMERA_WINDOW_SIZES[s.size];
         const bounds = cameraBounds(this.positions.camera, size, display);
         this.camera.setBounds(bounds); this.bubbleBounds = null;
-        this.bubblePosition = cameraNormalized(bounds, display);
+        this.bubblePosition = this.bubblePlacement(bounds,display,this.bubblePreferences?.size||'small');
         this.main.webContents.send('bubble-position', this.bubblePosition);
       }
       this.reinforceOverlay(this.camera);

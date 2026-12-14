@@ -68,7 +68,7 @@ try{
     return {edit:f,plan:['before','after'].includes(mode)?window.Model.formatLayout(f,1080):window.Quality.presentationExportPlan(f,'1080p',window.fixture.meta)};
    },{edit:item.edit,mode});
    const edit=settings.edit,width=settings.plan.width,dir=path.join(output,`${item.name}-${mode}`);await fs.mkdir(dir,{recursive:true});
-   const assets=await page.evaluate(async({edit,width})=>{const assets=await window.Paint.makePresentationAssets(edit,width);return Object.fromEntries(Object.entries(assets).map(([k,v])=>[k,v instanceof ArrayBuffer?Array.from(new Uint8Array(v)):v]));},{edit,width});
+   const assets=await page.evaluate(async({edit,width,meta})=>{const assets=await window.Paint.makePresentationAssets(edit,width,meta);return Object.fromEntries(Object.entries(assets).map(([k,v])=>[k,v instanceof ArrayBuffer?Array.from(new Uint8Array(v)):v]));},{edit,width,meta});
    for(const [key,name]of [['base','background.png'],['decoration','decoration.png'],['screenMask','screen-mask.png'],['cameraMask','camera-mask.png']])await fs.writeFile(path.join(dir,name),Buffer.from(assets[key]));
    await fs.writeFile(path.join(dir,'cursor.cmd'),cropCommands(meta,edit,width));
    await fs.writeFile(path.join(dir,'filters.txt'),(mode==='before'?beforeGraph:afterGraph).presentationGraph(meta,edit,width,[{start:0,end:.2},{start:.4,end:1}],true,''));

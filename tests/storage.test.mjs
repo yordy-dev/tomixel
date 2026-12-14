@@ -112,11 +112,11 @@ test('Vertical sources and framing edits survive saving and are removed with the
     assert.throws(() => store.appendSource('../escape','screen',new ArrayBuffer(1)));
     await assert.rejects(store.appendSource(id,'bad',new ArrayBuffer(1)));
     for (const kind of ['screen','camera']) await store.appendSource(id,kind,Uint8Array.from([4,5,6]).buffer);
-    const meta={version:1,duration:2,screen:{width:640,height:360},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5}]};
+    const meta={version:1,duration:2,cameraBubble:{size:'small',heightRatio:200/900},screen:{width:640,height:360},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5}]};
     await store.finishSources(id,meta,2); const take=await store.finish(id,2); assert.equal(take.hasSources,true); assert.equal(take.size,9);
     const format={output:'vertical',cameraShare:50,base:'fit',ranges:[{id:'one',start:.5,end:1,mode:'follow',center:{x:.5,y:.5}}]};
     await store.saveFormat(id,format); await store.save(id,'Vertical draft');
-    const reopened=new RecordingStore(root); await reopened.init(); assert.deepEqual(reopened.list()[0].format,format); assert.equal((await reopened.sources.read(id)).cursor.length,2);
+    const reopened=new RecordingStore(root); await reopened.init(); assert.deepEqual(reopened.list()[0].format,format); assert.equal((await reopened.sources.read(id)).cursor.length,2);assert.deepEqual((await reopened.sources.read(id)).cameraBubble,meta.cameraBubble);
     const sourceFolder=reopened.sources.folder(id); await reopened.remove(id); await assert.rejects(fs.stat(sourceFolder));
     const old=await reopened.begin(); await reopened.append(old,Uint8Array.from([1]).buffer); await reopened.finish(old,1); await assert.rejects(reopened.saveFormat(old,format)); assert.equal(reopened.list()[0].format,undefined);
   } finally { await fs.rm(root,{recursive:true,force:true}); }

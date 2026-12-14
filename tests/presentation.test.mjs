@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {createRequire} from 'node:module';
 await build({entryPoints:['shared/reframe.ts'],outfile:'test-results/presentation-model.cjs',bundle:true,platform:'node',format:'cjs'});
-const {defaultFormat,normalizeFormat,compactFormat,activeFraming,withFraming,assignFrameRange,formatLayout}=createRequire(import.meta.url)('../test-results/presentation-model.cjs');
+const {defaultFormat,normalizeFormat,compactFormat,activeFraming,withFraming,assignFrameRange,formatLayout,normalizeSources}=createRequire(import.meta.url)('../test-results/presentation-model.cjs');
 await build({entryPoints:['shared/presentation.ts'],outfile:'test-results/presentation-geometry.cjs',bundle:true,platform:'node',format:'cjs'});
 const {gradients,presetBackground,normalizeBackground,defaultHorizontal,changeHorizontalDesign,horizontalDesigns}=createRequire(import.meta.url)('../test-results/presentation-geometry.cjs');
 
@@ -68,4 +68,25 @@ test('Esencial and Ambiente use Esquina camera diameter in the actual compositio
    if(width===1920){const edgeX=position.endsWith('left')?result.camera.x:result.width-result.camera.x-result.camera.width,edgeY=position.startsWith('top')?result.camera.y:result.height-result.camera.y-result.camera.height;assert.deepEqual([edgeX,edgeY],design==='esencial'?[38,22]:[62,44]);}
   }
  }
+});
+
+
+test('Corner video designs retain the recorded small, medium and large proportions',()=>{
+ for(const [size,pixels] of [['small',200],['medium',288],['large',358]])for(const design of ['esencial','ambiente','esquina']){
+  const edit={...defaultFormat(),output:'horizontal',horizontal:{...defaultHorizontal(),design}},source={cameraBubble:{size,heightRatio:pixels/900}};
+  for(const width of [1600,1920,3840]){const result=formatLayout(edit,width,source);assert.ok(Math.abs(result.camera.width-result.height*pixels/900)<=1);assert.equal(result.camera.width,result.camera.height);}
+ }
+});
+test('Older camera sources use a stable small size without changing the design icons',()=>{
+ for(const design of ['esencial','ambiente','esquina']){
+  const edit={...defaultFormat(),output:'horizontal',horizontal:{...defaultHorizontal(),design}};
+  assert.equal(formatLayout(edit,1920,{}).camera.width,200);assert.equal(formatLayout(edit,1920).camera.width,292);
+ }
+});
+
+test('Source camera metadata survives normalization without being inferred from current settings',()=>{
+ const input={version:1,duration:6,screen:{width:1920,height:1080},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,cursor:[],cameraBubble:{size:'small',heightRatio:200/900}};
+ assert.deepEqual(normalizeSources(input,6).cameraBubble,input.cameraBubble);
+ assert.equal(normalizeSources({...input,cameraBubble:undefined},6).cameraBubble,undefined);
+ assert.throws(()=>normalizeSources({...input,cameraBubble:{size:'small',heightRatio:Infinity}},6));
 });

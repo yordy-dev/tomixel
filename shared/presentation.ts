@@ -10,7 +10,7 @@ export interface PresentationLayout {
   border: number; shadow: number; background: Background; title: { text: string; x: number; y: number; size: number } | null;
 }
 export interface PresentationSpec {
-  output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?: HorizontalLayout;
+  output: PresentationOutput; cameraShare: 30 | 40 | 50; cameraHeightRatio?:number; horizontal?: HorizontalLayout;
   composition?: 'split' | 'bubble'; position?: CameraPosition; background?: Background;
 }
 export const outputNames: Record<PresentationOutput,string> = {original:'Original',horizontal:'Horizontal',vertical:'Vertical',portrait:'Retrato',square:'Cuadrado'};
@@ -98,19 +98,19 @@ function positionedHorizontal(h:HorizontalLayout) {
 function pixels(r:RelativeRect,width:number,height:number):Rect { return {x:even(r[0]*width/100),y:even(r[1]*height/100),width:even(r[2]*width/100),height:even(r[3]*height/100)}; }
 export function presentationLayout(spec: PresentationSpec, width:number):PresentationLayout {
   const size=outputSize(width,spec.output);
-  if(spec.output==='horizontal'||spec.output==='original')return horizontalLayout(spec.horizontal||defaultHorizontal(),size);
+  if(spec.output==='horizontal'||spec.output==='original')return horizontalLayout(spec.horizontal||defaultHorizontal(),size,spec.cameraHeightRatio);
   if(spec.composition==='bubble'&&spec.output!=='vertical')return bubbleLayout(spec,size);
   return splitLayout(spec,size);
 }
-function cornerCamera(h:HorizontalLayout,rect:Rect,width:number):Rect {
+function cornerCamera(h:HorizontalLayout,rect:Rect,width:number,height:number,heightRatio?:number):Rect {
   if(!cornersAllowed(h.design))return rect;
-  const diameter=even(designs.esquina.camera[2]*width/100);
+  const diameter=even(heightRatio===undefined?designs.esquina.camera[2]*width/100:Math.min(height*heightRatio,width*.9,height*.9));
   return {width:diameter,height:diameter,x:h.position.endsWith('left')?rect.x:rect.x+rect.width-diameter,y:h.position.startsWith('top')?rect.y:rect.y+rect.height-diameter};
 }
-function horizontalLayout(h:HorizontalLayout,size:{width:number;height:number}):PresentationLayout {
+function horizontalLayout(h:HorizontalLayout,size:{width:number;height:number},cameraHeightRatio?:number):PresentationLayout {
   const rect=positionedHorizontal(h),scale=size.width/1280,screen=pixels(rect.screen,size.width,size.height),originalCamera=pixels(rect.camera,size.width,size.height);
   if(h.design!=='ventanas')originalCamera.height=originalCamera.width;
-  const camera=cornerCamera(h,originalCamera,size.width);
+  const camera=cornerCamera(h,originalCamera,size.width,size.height,cameraHeightRatio);
   return {...size,screen,camera,screenRadius:rect.radius*scale,cameraRadius:h.design==='ventanas'?10*scale:camera.width/2,border:3*scale,shadow:h.design==='esencial'?0:20*scale,background:h.background,title:horizontalTitle(h,size)};
 }
 function horizontalTitle(h:HorizontalLayout,size:{width:number;height:number}) {

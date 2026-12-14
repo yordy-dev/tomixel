@@ -12,8 +12,8 @@ function imageBuffer(input:unknown,width:number,height:number) {
   const image=nativeImage.createFromBuffer(data),size=image.getSize();if(image.isEmpty()||size.width!==width||size.height!==height)throw new Error('No se pudo leer la imagen del formato.');return data;
 }
 function validateImageHeader(data:Buffer,width:number,height:number) {if(data.toString('hex',0,8)!=='89504e470d0a1a0a'||data.readUInt32BE(16)!==width||data.readUInt32BE(20)!==height)throw new Error('Las dimensiones del formato no coinciden.');}
-export async function writePresentationAssets(directory:string,format:EditorFormat,width:number,input:unknown) {
-  const layout=formatLayout(format,width),assets=input as PresentationAssets;
+export async function writePresentationAssets(directory:string,format:EditorFormat,width:number,input:unknown,source?:ReframeSources) {
+  const layout=formatLayout(format,width,source),assets=input as PresentationAssets;
   if(!assets||assets.width!==layout.width||assets.height!==layout.height)throw new Error('No se pudo preparar el formato para exportar. Vuelve a intentarlo.');
   const buffers=[imageBuffer(assets.base,layout.width,layout.height),imageBuffer(assets.decoration,layout.width,layout.height),imageBuffer(assets.screenMask,layout.screen.width,layout.screen.height),imageBuffer(assets.cameraMask,layout.camera.width,layout.camera.height)];
   await Promise.all(['background.png','decoration.png','screen-mask.png','camera-mask.png'].map((name,i)=>fs.writeFile(path.join(directory,name),buffers[i])));
@@ -22,7 +22,7 @@ export function presentationInputs(directory:string,fps:number) {
   return ['background.png','screen-mask.png','camera-mask.png','decoration.png'].flatMap(name=>['-threads','1','-loop','1','-framerate',String(fps),'-i',path.join(directory,name)]);
 }
 export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:number,segments:CutRange[],audio:boolean,audioFilter:string) {
-  const layout=formatLayout(edit,width),screen=layout.screen,camera=layout.camera,fps=Math.min(60,Math.max(1,meta.fps||30)),end=num(meta.duration);
+  const layout=formatLayout(edit,width,meta),screen=layout.screen,camera=layout.camera,fps=Math.min(60,Math.max(1,meta.fps||30)),end=num(meta.duration);
   const sw=Math.round(meta.screen.width*meta.crop.width),sh=Math.round(meta.screen.height*meta.crop.height),sx=Math.round(meta.screen.width*meta.crop.x),sy=Math.round(meta.screen.height*meta.crop.y);
   const rect=fillRect(sw,sh,screen.width,screen.height,{x:.5,y:.5}),opacity=1-exportFramingAt(edit,meta,0).fit;
   const sampling=':flags=lanczos+accurate_rnd+full_chroma_int';

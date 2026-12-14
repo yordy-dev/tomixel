@@ -1,3 +1,4 @@
+import {cameraBubbleForSize,type BubblePosition} from '../../shared/camera-size';
 import type { CaptureArea, CursorState, Settings } from '../../shared/types';
 import { deliverySize, masterSize, sharpZoomLimit } from './media-quality';
 import type { CameraEffectsProcessor } from './camera-effects';
@@ -30,7 +31,7 @@ export class Compositor {
   canvas = document.createElement('canvas');
   stream: MediaStream;
   cameraVisible = true;
-  position: { x: number; y: number } | null = null;
+  position: BubblePosition | null = null;
   private fallbackTimer: number | undefined;
   private sourceFrameCallback: number | null = null;
   private animationFrame: number | null = null;
@@ -60,7 +61,7 @@ export class Compositor {
   private sourcePixels: { width: number; height: number };
   private context: CanvasRenderingContext2D;
 
-  constructor(private screen: HTMLVideoElement | null, private camera: HTMLVideoElement | null, private settings: Settings, private crop?: CaptureArea, private cursorMapping = true, private cameraEffects: CameraEffectsProcessor | null = null, initialPosition: { x: number; y: number } | null = null) {
+  constructor(private screen: HTMLVideoElement | null, private camera: HTMLVideoElement | null, private settings: Settings, private crop?: CaptureArea, private cursorMapping = true, private cameraEffects: CameraEffectsProcessor | null = null, initialPosition: BubblePosition | null = null) {
     // Seed the first canvas frame from the same position as the native bubble.
     this.position = initialPosition;
     const source = screen || camera;
@@ -92,6 +93,7 @@ export class Compositor {
     }
   }
 
+  get cameraBubbleState() { const bubble=cameraBubbleForSize(this.settings.size,this.position?.cameraBubble);return {...bubble,heightRatio:Math.min(bubble.heightRatio,this.canvas.width/this.canvas.height*.9,.9)}; }
   get masterResolution() { return { width: this.canvas.width, height: this.canvas.height }; }
   get deliveryResolution() { return deliverySize(this.canvas.width, this.canvas.height, this.settings.captureResolution); }
   get droppedFrames() { return this.missedFrameCount; }
@@ -250,7 +252,7 @@ export class Compositor {
         const scale = this.settings.fullscreenScale / 100, w = width * scale, h = height * scale;
         this.drawCameraSubject(ctx, subject, (width - w) / 2, (height - h) / 2, w, h);
       } else {
-        const size = height * { small: .25, medium: .36, large: .44 }[this.settings.size];
+        const size = height * this.cameraBubbleState.heightRatio;
         const margin = height * .025;
         const pos = this.position || { x: +!!this.settings.position.endsWith('right'), y: +!!this.settings.position.startsWith('bottom') };
         const x = margin + pos.x * (width - size - margin * 2), y = margin + pos.y * (height - size - margin * 2);

@@ -1,3 +1,4 @@
+import {cameraBubbleAtHeight,normalizeCameraBubble,type RecordedCameraBubble} from './camera-size';
 import { normalizeBackground, normalizeHorizontal, normalizePosition, presetBackground, presentationLayout, type Background, type CameraPosition, type HorizontalLayout, type PresentationOutput, type PresentationSpec } from './presentation';
 export type FrameMode = 'fixed' | 'follow' | 'fit';
 export interface Point { x: number; y: number }
@@ -7,7 +8,7 @@ export interface FramingProfile { base: FrameMode; ranges: FrameRange[] }
 export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background; preserveDetail?:boolean }
 export interface EditorFormat extends FramingProfile { output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
 export interface ReframeSources {
-  version: 1; duration: number; screen: { width: number; height: number }; camera: { width: number; height: number };
+  version: 1; duration: number; cameraBubble?:RecordedCameraBubble; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
 }
 export interface EditorSources extends ReframeSources { screenUrl: string; cameraUrl: string }
@@ -58,7 +59,7 @@ export function presentationSpec(edit:EditorFormat):PresentationSpec {
   const c=edit.output==='portrait'||edit.output==='square'?compactFormat(edit,edit.output):undefined;
   return {output:edit.output,cameraShare:edit.cameraShare,horizontal:edit.horizontal,composition:c?.composition,position:c?.position,background:c?.background||edit.verticalBackground};
 }
-export const formatLayout=(edit:EditorFormat,width:number)=>presentationLayout(presentationSpec(edit),width);
+export const formatLayout=(edit:EditorFormat,width:number,source?:Pick<ReframeSources,'cameraBubble'>)=>presentationLayout({...presentationSpec(edit),cameraHeightRatio:source?(source.cameraBubble||cameraBubbleAtHeight('small',1080)).heightRatio:undefined},width);
 export const usesComposition=(edit:EditorFormat)=>edit.output!=='original';
 export function assignFrameRange(edit: EditorFormat, next: FrameRange, removeId?: string): EditorFormat {
   const ranges: FrameRange[] = [],profile=activeFraming(edit);
@@ -109,8 +110,8 @@ export function fillRect(width: number, height: number, outputWidth: number, out
 export function normalizeSources(input: unknown, duration: number): ReframeSources {
   const s = input as ReframeSources;
   if (!validSourceHeader(s) || !Array.isArray(s.cursor) || s.cursor.length>120000 || ![undefined,'webm','mp4'].includes(s.container)) throw new Error('Las fuentes del formato vertical no son válidas.');
-  const cursor=normalizeCursor(s.cursor,duration);
-  return { version: 1, duration, screen: { ...s.screen }, camera: { ...s.camera }, crop: { ...s.crop }, mirror: s.mirror, cursor, fps: finite(s.fps) ? Math.min(60, Math.max(1,s.fps)) : 30, container: s.container || 'webm' };
+  const cursor=normalizeCursor(s.cursor,duration),cameraBubble=s.cameraBubble===undefined?undefined:normalizeCameraBubble(s.cameraBubble);
+  return { version: 1, duration, screen: { ...s.screen }, camera: { ...s.camera }, crop: { ...s.crop }, mirror: s.mirror, cursor, fps: finite(s.fps) ? Math.min(60, Math.max(1,s.fps)) : 30, container: s.container || 'webm',...(cameraBubble?{cameraBubble}:{}) };
 }
 function validDimensions(v: ReframeSources['screen']) { return v && [v.width,v.height].every(n=>Number.isInteger(n)&&bounded(n,2,16384)); }
 function validSourceCrop(crop: ReframeSources['crop']) { return crop && validPoint(crop) && bounded(crop.width,.00001,1) && bounded(crop.height,.00001,1) && crop.x+crop.width<=1.001 && crop.y+crop.height<=1.001; }

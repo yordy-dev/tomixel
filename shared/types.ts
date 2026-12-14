@@ -1,3 +1,4 @@
+import type {BubblePosition} from './camera-size';
 import type { CameraFrame } from './camera-frames';
 import type { EditorFormat, EditorSources, ReframeSources } from './reframe';
 export type Phase = 'idle' | 'preparing' | 'countdown' | 'recording' | 'paused' | 'finishing' | 'finished';
@@ -89,14 +90,14 @@ export interface DesktopAPI {
   openFolder(id?: string): Promise<void>; status(s: Status): Promise<void>; layout(page: string): Promise<void>;
   stageLayout(page: string): Promise<void>; revealLayout(): Promise<void>;
   close(): Promise<void>; minimize(): Promise<void>; bubble(show: boolean, fullscreen?: boolean): Promise<void>; bubbleConfig(): Promise<Settings>;
-  bubblePosition(): Promise<{ x: number; y: number }>;
+  bubblePosition(): Promise<BubblePosition>;
   cameraAction(action: CameraAction): Promise<Settings>; chooseCameraImage(): Promise<Settings | null>;
   chooseCameraBackground(): Promise<Settings | null>;
   setFullscreenScale(value: number): Promise<Settings>;
   moveBubble(delta: { x: number; y: number }): Promise<void>;
   cameraVideoReady(): void; cameraVideoPacket(packet: CameraVideoPacket): void;
   onCommand(fn: (c: Command) => void): () => void;
-  onPosition(fn: (p: { x: number; y: number }) => void): () => void;
+  onPosition(fn: (p: BubblePosition) => void): () => void;
   onBubbleConfig(fn: (s: Settings) => void): () => void;
   onCameraVideoReady(fn: () => void): () => void; onCameraVideoPacket(fn: (packet: CameraVideoPacket) => void): () => void;
   onTeleprompterVisibility(fn: (visible: boolean) => void): () => void;
