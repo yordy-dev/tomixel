@@ -54,4 +54,4 @@ Base: `a505ee0`. Solo había propuestas antiguas sin seguimiento. El usuario acl
 - [x] Igualar Esencial y Ambiente al diámetro real de Esquina, conservando márgenes y esquinas en la geometría compartida de vista previa y MP4.
 - [x] Mantener las miniaturas ya aprobadas, retirando su ajuste redundante si el modelo compartido produce la misma figura.
 - [x] Comprobar geometría, anclajes, miniaturas y exportaciones reales de los tres diseños.
-- [ ] Preparar y publicar 1.8.4, verificar instalador y descarga, y dejar la versión corregida abierta.
+- [x] Preparar y publicar 1.8.4, verificar instalador y descarga, y dejar la versión corregida abierta.
