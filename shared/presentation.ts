@@ -83,7 +83,7 @@ const designs: Record<HorizontalDesign,{screen:RelativeRect;camera:RelativeRect;
   estudio:{screen:[3,16.5,67,67],camera:[72,26.888889,26,46.222222],radius:12},
   ambiente:{screen:[7,7,86,86],camera:[81,68,15.75,28],radius:12},
   ventanas:{screen:[3,14,73,73],camera:[79,25,18,50],radius:10},
-  esquina:{screen:[3,3,78,78],camera:[83,71,15.1875,27],radius:10},
+  esquina:{screen:[3,3,80,80],camera:[83,71,15.1875,27],radius:10},
   presentacion:{screen:[12,2,76,76],camera:[12,80,10.125,18],radius:10}
 };
 function positionedHorizontal(h:HorizontalLayout) {

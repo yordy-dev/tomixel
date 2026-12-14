@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 1.8.7 - 2026-12-14
+
+- Rectángulo de pantalla de Esquina ligeramente mayor, de 78 % a 80 % en ambos ejes, sin deformar la imagen ni cambiar la cámara aprobada.
+
 ## 1.8.6 - 2026-12-14
 
 - Esquina recupera un tamaño propio de plantilla, intermedio: 24 % del alto del video, manteniendo posición y distribución.
