@@ -104,7 +104,8 @@ export function presentationLayout(spec: PresentationSpec, width:number):Present
 }
 function cornerCamera(h:HorizontalLayout,rect:Rect,width:number,height:number,heightRatio?:number):Rect {
   if(!cornersAllowed(h.design))return rect;
-  const diameter=even(heightRatio===undefined?designs.esquina.camera[2]*width/100:Math.min(height*heightRatio,width*.9,height*.9));
+  const ratio=heightRatio!==undefined&&h.design==='esquina'?.24:heightRatio;
+  const diameter=even(ratio===undefined?designs.esquina.camera[2]*width/100:Math.min(height*ratio,width*.9,height*.9));
   return {width:diameter,height:diameter,x:h.position.endsWith('left')?rect.x:rect.x+rect.width-diameter,y:h.position.startsWith('top')?rect.y:rect.y+rect.height-diameter};
 }
 function horizontalLayout(h:HorizontalLayout,size:{width:number;height:number},cameraHeightRatio?:number):PresentationLayout {

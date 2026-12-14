@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.8.6 - 2026-12-14
+
+- Esquina recupera un tamaño propio de plantilla, intermedio: 24 % del alto del video, manteniendo posición y distribución.
+- Esencial y Ambiente conservan el tamaño inicial de cámara guardado con cada toma. Miniaturas y otros formatos sin cambios.
+
 ## 1.8.5 - 2026-12-14
 
 - Cada toma conserva el tamaño inicial de cámara y su proporción nativa de pantalla, de forma independiente de los ajustes posteriores.
