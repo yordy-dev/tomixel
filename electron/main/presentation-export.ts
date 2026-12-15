@@ -21,7 +21,7 @@ export async function writePresentationAssets(directory:string,format:EditorForm
 export function presentationInputs(directory:string,fps:number) {
   return ['background.png','screen-mask.png','camera-mask.png','decoration.png'].flatMap(name=>['-threads','1','-loop','1','-framerate',String(fps),'-i',path.join(directory,name)]);
 }
-export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:number,segments:CutRange[],audio:boolean,audioFilter:string) {
+export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:number,segments:CutRange[],audio:boolean,audioFilter:string,captions=false) {
   const layout=formatLayout(edit,width,meta),screen=layout.screen,camera=layout.camera,fps=Math.min(60,Math.max(1,meta.fps||30)),end=num(meta.duration);
   const sw=Math.round(meta.screen.width*meta.crop.width),sh=Math.round(meta.screen.height*meta.crop.height),sx=Math.round(meta.screen.width*meta.crop.x),sy=Math.round(meta.screen.height*meta.crop.y);
   const rect=fillRect(sw,sh,screen.width,screen.height,{x:.5,y:.5}),opacity=1-exportFramingAt(edit,meta,0).fit;
@@ -41,7 +41,8 @@ export function presentationGraph(meta:ReframeSources,edit:EditorFormat,width:nu
     `[2:v]setpts=PTS-STARTPTS,fps=${fps},tpad=stop_mode=clone:stop_duration=${end},trim=duration=${end},${meta.mirror?'hflip,':''}scale=${camera.width}:${camera.height}:force_original_aspect_ratio=increase${sampling},crop=${camera.width}:${camera.height},setsar=1[camera]`,
     '[5:v]format=gray[cmask]',
     '[camera][cmask]alphamerge[camera-alpha]',
-    `[decorated][camera-alpha]overlay=${camera.x}:${camera.y}:shortest=1:format=auto[vertical]`
+    `[decorated][camera-alpha]overlay=${camera.x}:${camera.y}:shortest=1:format=auto[${captions?'before-captions':'vertical'}]`
   ];
+  if(captions)filters.push('[before-captions]ass=subtitles.ass:fontsdir=.[vertical]');
   return trimComposition(filters,segments,audio,audioFilter);
 }

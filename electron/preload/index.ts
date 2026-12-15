@@ -5,6 +5,9 @@ function listen<T>(channel: string, fn: (value: T) => void) {
   ipcRenderer.on(channel, listener); return () => ipcRenderer.removeListener(channel, listener);
 }
 const api: DesktopAPI = {
+  appendVoice:(id,data)=>ipcRenderer.invoke('append-voice',id,data),finishVoice:id=>ipcRenderer.invoke('finish-voice',id),abortVoice:id=>ipcRenderer.invoke('abort-voice',id),
+  captions:id=>ipcRenderer.invoke('captions',id),ensureCaptions:id=>ipcRenderer.invoke('captions-ensure',id),retryCaptions:id=>ipcRenderer.invoke('captions-retry',id),cancelCaptions:id=>ipcRenderer.invoke('captions-cancel',id),
+  saveCaptions:(id,document)=>ipcRenderer.invoke('captions-save',id,document),onCaptions:fn=>listen('captions-state',fn),
   config: () => ipcRenderer.invoke('config'), setSettings: s => ipcRenderer.invoke('settings', s), chooseFolder: () => ipcRenderer.invoke('choose-folder'),
   validateShortcuts: s => ipcRenderer.invoke('validate-shortcuts', s),
   sources: () => ipcRenderer.invoke('sources'), selectSource: (id, audio) => ipcRenderer.invoke('select-source', id, audio),

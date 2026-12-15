@@ -6,7 +6,7 @@ export interface CursorSample extends Point { time: number }
 export interface FrameRange { id: string; start: number; end: number; mode: FrameMode; center: Point }
 export interface FramingProfile { base: FrameMode; ranges: FrameRange[] }
 export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background; preserveDetail?:boolean }
-export interface EditorFormat extends FramingProfile { output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
+export interface EditorFormat extends FramingProfile { captionsEnabled?:boolean; output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
 export interface ReframeSources {
   version: 1; duration: number; cameraBubble?:RecordedCameraBubble; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
@@ -40,6 +40,7 @@ export function normalizeFormat(input: unknown, duration: number): EditorFormat 
   for(const output of ['portrait','square'] as const)if(value[output]!==undefined||value.output===output)result[output]=normalizeCompact(value[output],output,duration);
   if(value.verticalBackground!==undefined)result.verticalBackground=normalizeBackground(value.verticalBackground);
   if(value.verticalPreserveDetail!==undefined){validateDetail(value.verticalPreserveDetail);result.verticalPreserveDetail=value.verticalPreserveDetail;}
+  if(value.captionsEnabled!==undefined){if(typeof value.captionsEnabled!=='boolean')throw new Error('El ajuste de subtítulos no es válido.');result.captionsEnabled=value.captionsEnabled;}
   return result;
 }
 export function compactFormat(edit:EditorFormat,output:'portrait'|'square'):CompactFormat { return edit[output]||{base:'fit',ranges:[],composition:'split',position:'bottom-left',background:presetBackground(output==='portrait'?'tiza':'plata')}; }

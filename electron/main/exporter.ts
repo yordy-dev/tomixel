@@ -1,3 +1,5 @@
+import {captionsEnabled} from '../../shared/captions';
+import {writeSubtitleAssets} from './caption-export';
 import { dialog } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -101,7 +103,9 @@ export async function exportMp4(store: RecordingStore, recording: Recording, tit
       await fs.writeFile(path.join(workspace, 'cursor.cmd'), cropCommands(meta, format, width));
       const legacy=assetsInput===undefined&&format.output==='vertical'&&!format.verticalBackground;
       if(!legacy)await writePresentationAssets(workspace,format,width,assetsInput,meta);
-      await fs.writeFile(path.join(workspace, 'filters.txt'), legacy?verticalGraph(meta,format,width,segments,audio,audioFilter):presentationGraph(meta,format,width,segments,audio,audioFilter));
+      const captions=captionsEnabled(format)?await store.captions.read(recording.id,durationInput):null;
+      const withCaptions=await writeSubtitleAssets(workspace,path.join(__dirname,'../dist/fonts/NotoSans-SemiBold.ttf'),format,width,captions,(assetsInput as {captions?:unknown})?.captions);
+      await fs.writeFile(path.join(workspace, 'filters.txt'), legacy?verticalGraph(meta,format,width,segments,audio,audioFilter):presentationGraph(meta,format,width,segments,audio,audioFilter,withCaptions));
       const images=legacy?[]:presentationInputs(workspace,Math.min(60,Math.max(1,meta.fps||30)));
       await run(['-hide_banner','-loglevel','error','-y','-i',input,'-i',store.getSourcePath(recording.id,'screen'),'-i',store.getSourcePath(recording.id,'camera'),...images,'-filter_complex_threads','2','-filter_complex_script',path.join(workspace,'filters.txt'),'-map','[vout]',...(audio?['-map','[aout]']:[]),'-threads','4',...encode],outputDuration,progress,signal,workspace);
     }

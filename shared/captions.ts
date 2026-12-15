@@ -1,0 +1,80 @@
+import {presetBackground} from './presentation';
+import type {EditorFormat} from './reframe';
+export interface CaptionCue {id:string;start:number;end:number;text:string}
+export interface CaptionDocument {version:1;revision:number;source:'microphone'|'mixed';language:'es';cues:CaptionCue[]}
+export interface CaptionState {id:string;phase:'idle'|'downloading'|'transcribing'|'ready'|'empty'|'error'|'paused';message:string;percent?:number;document:CaptionDocument|null;source:'microphone'|'mixed'}
+export interface CaptionLines {id:string;pages:string[][]}
+export interface CaptionPlan {revision:number;entries:CaptionLines[]}
+export const captionFont='Noto Sans';
+export const isPresentation=(format:EditorFormat)=>format.output==='horizontal'&&format.horizontal?.design==='presentacion';
+export const captionsEnabled=(format:EditorFormat)=>isPresentation(format)&&format.captionsEnabled!==false;
+export function captionText(input:unknown) {
+  if(typeof input!=='string'||input.length>1000||/[\x00-\x08\x0b-\x1f]/.test(input))throw new Error('El texto del subtítulo no es válido.');
+  return input.replace(/\s+/g,' ').trim();
+}
+function captionHeader(input:unknown):CaptionDocument {
+  const d=input as CaptionDocument;
+  if(!d||d.version!==1||!Number.isSafeInteger(d.revision)||d.revision<1||!['microphone','mixed'].includes(d.source)||d.language!=='es'||!Array.isArray(d.cues)||d.cues.length>100000)throw new Error('Los subtítulos no son válidos.');return d;
+}
+function captionCue(input:CaptionCue,duration:number):CaptionCue {
+  const c=input;
+  if(!c||typeof c.id!=='string'||!/^c[\w-]{1,80}$/.test(c.id)||![c.start,c.end].every(Number.isFinite)||c.start<0||c.end<=c.start||c.end>duration+.5)throw new Error('Los tiempos del subtítulo no son válidos.');
+  const text=captionText(c.text);if(!text)throw new Error('El subtítulo está vacío.');return {id:c.id,start:c.start,end:c.end,text};
+}
+export function normalizeCaptions(input:unknown,duration:number):CaptionDocument {
+  const d=captionHeader(input);let previous=0;const ids=new Set<string>();
+  const cues=d.cues.map(value=>{const c=captionCue(value,duration);if(ids.has(c.id)||c.start<previous)throw new Error('Los subtítulos se superponen o repiten identificadores.');ids.add(c.id);previous=c.end;return c;});
+  return {version:1,revision:d.revision,source:d.source,language:'es',cues};
+}
+function whisperSegment(raw:unknown,offset:number,duration:number,previous:number,index:number):CaptionCue|undefined {
+  const s=raw as {offsets?:{from:number;to:number};text?:string};if(!s||!s.offsets||![s.offsets.from,s.offsets.to].every(Number.isFinite))throw new Error('La transcripción no contiene tiempos válidos.');
+  const start=Math.max(offset+s.offsets.from/1000,previous),end=Math.min(duration,offset+s.offsets.to/1000),text=captionText(s.text);
+  if(text&&end>start&&!/^\[[^\]]*\]$/.test(text))return {id:`c${Math.round(start*1000)}-${index}`,start,end,text};
+}
+export function whisperCues(input:unknown,offset:number,duration:number):CaptionCue[] {
+  const list=(input as {transcription?:unknown[]})?.transcription;if(!Array.isArray(list))throw new Error('El motor no devolvió una transcripción válida.');
+  const result:CaptionCue[]=[];for(const raw of list){const cue=whisperSegment(raw,offset,duration,result.at(-1)?.end??0,result.length);if(cue)result.push(cue);}return result;
+}
+export function captionZone(format:EditorFormat,width:number) {
+  const height=width*9/16,left=!format.horizontal?.position.endsWith('right');
+  return {x:width*(left?.26:.12),y:height*.815,width:width*.62,height:height*.16,fontSize:width*44/1920,lineHeight:width*56/1920};
+}
+export function wrapCaption(text:string,measure:(text:string)=>number,width:number):string[][] {
+  const lines:string[]=[];let line='';
+  for(const word of text.split(' ')){
+    const candidate=line?`${line} ${word}`:word;
+    if(measure(candidate)<=width){line=candidate;continue;}
+    if(line){lines.push(line);line='';}
+    if(measure(word)<=width){line=word;continue;}
+    for(const char of word){if(measure(line+char)>width&&line){lines.push(line);line='';}line+=char;}
+  }
+  if(line)lines.push(line);
+  const pages:string[][]=[];for(let i=0;i<lines.length;i+=2)pages.push(lines.slice(i,i+2));return pages;
+}
+export function timedCaptionPages(cue:CaptionCue,pages:string[][]) {
+  const weights=pages.map(p=>p.join(' ').length),total=weights.reduce((a,b)=>a+b,0);let cursor=cue.start;
+  return pages.map((lines,i)=>{const start=cursor;cursor=i===pages.length-1?cue.end:cursor+(cue.end-cue.start)*weights[i]/total;return {start,end:cursor,lines};});
+}
+export function captionAt(cues:CaptionCue[],time:number):CaptionCue|undefined {
+  let low=0,high=cues.length-1;
+  while(low<=high){const mid=(low+high)>>1,c=cues[mid];if(time<c.start)high=mid-1;else if(time>=c.end)low=mid+1;else return c;}return undefined;
+}
+function captionPage(page:unknown):string[] {
+  if(!Array.isArray(page)||!page.length||page.length>2||page.some(line=>typeof line!=='string'||line.length>1000))throw new Error('La distribución del subtítulo no es válida.');return [...page];
+}
+function captionEntry(e:CaptionLines,cue:CaptionCue):CaptionLines {
+  if(!e||e.id!==cue.id||!Array.isArray(e.pages)||!e.pages.length||e.pages.length>100)throw new Error('La distribución del subtítulo no es válida.');
+  const pages=e.pages.map(captionPage);if(captionText(pages.flat().join(' ')).replace(/ /g,'')!==cue.text.replace(/ /g,''))throw new Error('El texto del subtítulo cambió. Vuelve a exportar.');return {id:e.id,pages};
+}
+export function validateCaptionPlan(input:unknown,doc:CaptionDocument):CaptionPlan {
+  const p=input as CaptionPlan;if(!p||p.revision!==doc.revision||!Array.isArray(p.entries)||p.entries.length!==doc.cues.length)throw new Error('Los subtítulos cambiaron. Vuelve a exportar.');return {revision:p.revision,entries:p.entries.map((e,i)=>captionEntry(e,doc.cues[i]))};
+}
+export function captionColor(format:EditorFormat){
+  const bg=format.horizontal?.background||presetBackground('aula'),luminance=bg.colors.reduce((sum,color)=>sum+parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722,0)/2;
+  return luminance>145?'#202832':'#ffffff';
+}
+
+export function captionOutline(format:EditorFormat,width:number){
+  const luminance=(color:string)=>parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722;
+  const colors=(format.horizontal?.background||presetBackground('aula')).colors;return Math.abs(luminance(colors[0])-luminance(colors[1]))>110?width*1.3/1920:0;
+}

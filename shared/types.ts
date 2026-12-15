@@ -1,3 +1,4 @@
+import type {CaptionDocument,CaptionState,CaptionPlan} from './captions';
 import type {BubblePosition} from './camera-size';
 import type { CameraFrame } from './camera-frames';
 import type { EditorFormat, EditorSources, ReframeSources } from './reframe';
@@ -70,8 +71,11 @@ export interface EditorMedia { url: string; fps: number; waveform: string | null
 export interface CameraVideoPacket { data: ArrayBuffer; type: 'key' | 'delta'; timestamp: number; duration?: number; width: number; height: number; capturedAt: number }
 export type CameraEffectPerformance = 'off' | 'loading' | 'optimal' | 'limited' | 'unavailable';
 export interface Config { settings: Settings; root: string; systemAudioSupported: boolean; shortcutErrors: string[]; recovered: number; firstRun: boolean; version: string }
-export interface PresentationAssets { width:number; height:number; base:ArrayBuffer; decoration:ArrayBuffer; screenMask:ArrayBuffer; cameraMask:ArrayBuffer }
+export interface PresentationAssets { width:number; height:number; base:ArrayBuffer; decoration:ArrayBuffer; screenMask:ArrayBuffer; cameraMask:ArrayBuffer; captions?:CaptionPlan }
 export interface DesktopAPI {
+  appendVoice(id:string,data:ArrayBuffer):Promise<void>; finishVoice(id:string):Promise<boolean>; abortVoice(id:string):Promise<void>;
+  captions(id:string):Promise<CaptionState>; ensureCaptions(id:string):Promise<CaptionState>; retryCaptions(id:string):Promise<CaptionState>; cancelCaptions(id:string):Promise<void>;
+  saveCaptions(id:string,document:CaptionDocument):Promise<CaptionDocument>; onCaptions(fn:(state:CaptionState)=>void):()=>void;
   config(): Promise<Config>; setSettings(s: Settings): Promise<Config>; chooseFolder(): Promise<string | null>;
   validateShortcuts(s: Settings['shortcuts']): Promise<{ valid: boolean; errors: string[] }>;
   sources(): Promise<Source[]>; selectSource(id: string, audio: boolean): Promise<void>;

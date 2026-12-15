@@ -93,7 +93,7 @@ try {
  const selected=process.env.CATALOG_EXPORTS?.split(',');
  for(const item of formats.filter(item=>!selected||selected.includes(item.name))){
    await page.getByRole('button',{name:'Volver',exact:true}).click();
-   const f=item.format;await page.evaluate(async({id,f})=>{await window.desktop.saveFormat(id,f);},{id,f});
+   const f={...item.format,captionsEnabled:false};await page.evaluate(async({id,f})=>{await window.desktop.saveFormat(id,f);},{id,f});
    // Reload the library after the external fixture update; its cards are a snapshot.
    await page.reload();await page.getByRole('button',{name:'Biblioteca',exact:true}).click();
    await page.getByRole('button',{name:'Reproducir Catálogo de prueba',exact:true}).click();await ready();

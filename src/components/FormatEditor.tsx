@@ -56,10 +56,10 @@ function CameraControls(props:ControlsProps) {
 function FramingControls({value,change,tracking}:ControlsProps) {
   return <><ModeChoices active={activeFraming(value).base} disabled={false} tracking={tracking} choose={base=>change(withFraming(value,{base}))}/>{!tracking&&<p className="format-note">Sin trayectoria del cursor. Usa Fijo o Mostrar todo.</p>}</>;
 }
-type MenuProps={value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean};
+type MenuProps={captionControls?:ReactNode;captionSummary?:string;value:EditorFormat;change:(next:EditorFormat)=>boolean;available:boolean;disabled:boolean;tracking:boolean};
 function OutputChoices({value,change,available,disabled}:MenuProps) {return <OutputSelector value={value.output==='original'?'horizontal':value.output} available={available} disabled={disabled} change={output=>change({...value,output:available?output:'original'})}/>;}
 
-type Section='design'|'background'|'camera'|'framing';
+type Section='design'|'background'|'camera'|'framing'|'captions';
 function InspectorSection({label,summary,open,toggle,children}:{label:string;summary:ReactNode;open:boolean;toggle:()=>void;children:ReactNode}) {
   const id=useId();
   return <section className="format-section"><h3><button id={`${id}-title`} className="format-section-toggle" aria-label={label} aria-expanded={open} aria-controls={id} onClick={toggle}><strong>{label}</strong><span className="format-section-summary">{summary}</span><ChevronDown size={16} className={open?'expanded':''} aria-hidden="true"/></button></h3><div id={id} className="format-section-content" role="region" aria-labelledby={`${id}-title`} hidden={!open}>{children}</div></section>;
@@ -77,6 +77,7 @@ function InspectorSections(props:MenuProps) {
   if(hasBackground)sections.push({id:'background',label:'Fondo',summary:<><i className="format-background-chip" style={{background:backgroundCss(background)}}/><span>{gradients.find(g=>g.id===background.preset)?.name||'Personalizado'}</span><i className="format-color-wheel"/></>,content:<BackgroundControls {...props}/>});
   if(hasCamera)sections.push({id:'camera',label:'Cámara',summary:<><UserRound size={18}/><span>{positionLabel(horizontal?h.position:compactFormat(value,compact!).position,horizontal?cornersAllowed(h.design):true)}</span></>,content:<CameraControls {...props}/>});
   if(!horizontal)sections.push({id:'framing',label:'Encuadre',summary:<span>{frameNames[activeFraming(value).base]}</span>,content:<FramingControls {...props}/>});
+  if(props.captionControls)sections.push({id:'captions',label:'Subtítulos',summary:<span>{props.captionSummary}</span>,content:props.captionControls});
   const active=selected===null?null:sections.some(s=>s.id===selected)?selected:'design';
   return <div className="format-inspector-sections">{sections.map(s=><InspectorSection key={s.id} label={s.label} summary={s.summary} open={active===s.id} toggle={()=>setSelected(active===s.id?null:s.id)}>{s.content}</InspectorSection>)}</div>;
 }

@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.8.8 - 2026-12-15
+
+- Subtítulos automáticos locales en español al elegir Presentación horizontal, con corrección de texto, ocultación, guardado por toma y exportación sincronizada con los cortes.
+- Voz auxiliar independiente del audio del sistema; pausas y silenciamiento conservados, con limpieza al descartar la grabación.
+- Descarga inicial del modelo con progreso y checksum. El reconocimiento se detiene al iniciar una grabación y no bloquea los otros diseños si falla.
+- Franja inferior adaptada a la posición de cámara, dos líneas, tipografía proporcional y título original conservado al ocultar subtítulos.
+
 ## 1.8.7 - 2026-12-14
 
 - Rectángulo de pantalla de Esquina ligeramente mayor, de 78 % a 80 % en ambos ejes, sin deformar la imagen ni cambiar la cámara aprobada.

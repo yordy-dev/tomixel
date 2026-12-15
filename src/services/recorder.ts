@@ -1,3 +1,4 @@
+import {VoiceCapture} from './voice-capture';
 import { defaults, type Settings, type Phase, type Recording, type CaptureArea, type CameraEffectPerformance } from '../../shared/types';
 import { Compositor, playable } from './compositor';
 import { CameraEffectsProcessor, needsCameraEffects } from './camera-effects';
@@ -46,6 +47,8 @@ export class RecorderEngine {
   private settings = defaults;
   private generation = 0;
   private readyTask: Promise<void> = Promise.resolve();
+  private voiceCapture:VoiceCapture|null=null;
+  private voiceDestination:MediaStreamAudioDestinationNode|null=null;
   private micStream: MediaStream | null = null;
   private camStream: MediaStream | null = null;
   private cameraEffects: CameraEffectsProcessor | null = null;
@@ -416,6 +419,7 @@ export class RecorderEngine {
       this.update({ previewStream: this.compositor.stream });
       this.recorder = new MediaRecorder(output, { mimeType: mime, videoBitsPerSecond: recordingBitrate(width, height, this.settings.screenFps, this.settings.quality), audioBitsPerSecond: 192000 });
       const id = await window.desktop.begin(); pendingId = id;
+      if(this.gain&&this.context){try{this.voiceDestination=this.context.createMediaStreamDestination();this.gain.connect(this.voiceDestination);this.voiceCapture=new VoiceCapture(id,this.voiceDestination.stream,message=>this.update({warning:message}));}catch{this.update({warning:'No se pudo preparar la voz separada para subtítulos. El video conserva su audio.'});}}
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
       await this.reframeCapture?.start(id,this.value.camera,this.compositor.cameraBubbleState);
       if (token !== this.runToken) { await window.desktop.abort(id); return; }
@@ -433,11 +437,13 @@ export class RecorderEngine {
         };
         recorder.onerror = event => { this.report((event as Event & { error?: Error }).error || new Error('La grabación falló.')); if (recorder.state !== 'inactive') void this.stop().catch(() => {}); };
         recorder.onstop = async () => {
+          this.voiceCapture?.stop();
           if (this.value.phase === 'recording') this.accumulated += (performance.now() - this.started) / 1000;
           const elapsed = this.accumulated;
           this.update({ phase: 'finishing', elapsed }); await this.publish();
           const auxiliary = this.reframeCapture; this.reframeCapture = null;
           try { await auxiliary?.finish(elapsed); } catch { auxiliary?.dispose(); this.update({ warning: 'El vertical no se pudo preparar. Se conserva el video horizontal con su audio.' }); }
+          try{await this.voiceCapture?.finish();}catch{await window.desktop.abortVoice(id).catch(()=>{});this.update({warning:'La voz separada para subtítulos no se pudo guardar. El video conserva su audio.'});}this.voiceCapture=null;
           this.release(); await window.desktop.bubble(false);
           try {
             await this.queue;
@@ -450,7 +456,7 @@ export class RecorderEngine {
       });
       // Attach rejection handling immediately for hardware-triggered stops.
       void this.completion.catch(e => this.report(e));
-      this.compositor?.resetFrameHealth(); recorder.start(1000); pendingId = null; this.started = performance.now(); this.accumulated = 0;
+      this.compositor?.resetFrameHealth(); this.voiceCapture?.start(); recorder.start(1000); pendingId = null; this.started = performance.now(); this.accumulated = 0;
       this.reframeCapture?.resume();
       await transitionWindow('controller', () => { this.update({ phase: 'recording', countdown: 0 }); this.startMeter(); });
       await this.publish();
@@ -464,8 +470,8 @@ export class RecorderEngine {
     }
   }
   pause() {
-    if (this.recorder?.state === 'recording') { this.recorder.pause(); this.reframeCapture?.pause(); this.accumulated += (performance.now() - this.started) / 1000; this.update({ phase: 'paused', elapsed: this.accumulated }); }
-    else if (this.recorder?.state === 'paused') { this.recorder.resume(); this.reframeCapture?.resume(); this.started = performance.now(); this.update({ phase: 'recording' }); }
+    if (this.recorder?.state === 'recording') { this.recorder.pause(); this.voiceCapture?.pause(); this.reframeCapture?.pause(); this.accumulated += (performance.now() - this.started) / 1000; this.update({ phase: 'paused', elapsed: this.accumulated }); }
+    else if (this.recorder?.state === 'paused') { this.recorder.resume(); this.voiceCapture?.resume(); this.reframeCapture?.resume(); this.started = performance.now(); this.update({ phase: 'recording' }); }
     void this.publish();
   }
   toggleMic() { if (!this.micStream) return; const on = !this.value.mic; this.micStream.getAudioTracks().forEach(t => { t.enabled = on; }); this.update({ mic: on }); void this.publish(); }
@@ -491,13 +497,14 @@ export class RecorderEngine {
     }
     if (this.recorder && this.recorder.state !== 'inactive') {
       if (this.value.phase === 'recording') this.accumulated += (performance.now() - this.started) / 1000;
-      this.update({ phase: 'finishing', elapsed: this.accumulated }); await this.publish(); this.recorder.stop();
+      this.update({ phase: 'finishing', elapsed: this.accumulated }); await this.publish(); this.voiceCapture?.stop();this.recorder.stop();
     }
     return this.completion;
   }
   reset() { this.completion = null; this.accumulated = 0; this.requestedZoom = 100; this.update({ phase: 'idle', elapsed: 0, ready: false, previewStream: null, zoom: 100, error: '' }); void this.publish(); }
   suspend() { this.generation++; this.release(); this.requestedZoom = 100; this.update({ ready: false, cameraStream: null, previewStream: null, mic: false, camera: false, level: 0, zoom: 100 }); }
   private release() {
+    this.voiceCapture?.dispose();this.voiceCapture=null;this.voiceDestination=null;
     clearInterval(this.interval); this.interval = undefined;
     this.reframeCapture?.dispose(); this.reframeCapture = null;
     this.compositor?.dispose(); this.compositor = null; this.stopCameraPreview(); this.cameraEffects?.dispose(); this.cameraEffects = null;

@@ -33,7 +33,7 @@ function ffmpegPath() {
   return ffmpegStatic.replace('app.asar', 'app.asar.unpacked');
 }
 
-function cacheFolder() { return path.join(app.getPath('temp'), 'LocalRecorder', 'editor-preview'); }
+function cacheFolder() { return process.env.LOCAL_RECORDER_TEST_DIR?path.join(app.getPath('userData'),'editor-preview'):path.join(app.getPath('temp'), 'LocalRecorder', 'editor-preview'); }
 
 function run(args: string[], duration: number, progress?: (percent: number) => void) {
   return new Promise<void>((resolve, reject) => {

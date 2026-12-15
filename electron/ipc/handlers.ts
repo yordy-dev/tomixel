@@ -1,7 +1,7 @@
 import { app, ipcMain, clipboard, desktopCapturer, dialog, session, shell, nativeImage, screen } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { preferences, storage, windows, state, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady, setReviewActive, closeReviewed } from '../main/index';
+import { preferences, storage, windows, state, captionJobs, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady, setReviewActive, closeReviewed } from '../main/index';
 import { validateSettings } from '../main/settings';
 import { RecordingStore, validTitle } from '../main/storage';
 import { trusted } from '../windows/manager';
@@ -149,7 +149,7 @@ export function registerIPC() {
     const folder = path.resolve(result.filePaths[0]); const next = new RecordingStore(folder); await next.init();
     const previous = preferences.root; preferences.root = folder;
     try { await preferences.persist(); } catch (e) { preferences.root = previous; throw e; }
-    setStore(next); return folder;
+    await captionJobs.close();setStore(next); return folder;
   }, true);
   handle('sources', async () => {
     // Area selection can display a screen preview at up to 720 CSS pixels wide.
@@ -192,9 +192,13 @@ export function registerIPC() {
     if (!recording) throw new Error('Grabación no encontrada.');
     const newest = storage.list()[0];
     if (newest?.id !== recording.id || Date.now() - Date.parse(recording.createdAt) > 5 * 60_000) throw new Error('Solo se puede reiniciar la toma recién finalizada.');
-    return storage.remove(id);
+    await captionJobs.cancel(id);return storage.remove(id);
   }, true);
   handle('save-edits', (id, cuts) => storage.saveEdits(id, cuts), true);
+  handle('append-voice',(id,data)=>storage.appendVoice(id,data),true);
+  handle('finish-voice',id=>storage.finishVoice(id),true);handle('abort-voice',id=>storage.abortVoice(id),true);
+  handle('captions',id=>captionJobs.state(id));handle('captions-ensure',id=>captionJobs.ensure(id));handle('captions-retry',id=>captionJobs.retry(id));handle('captions-cancel',id=>captionJobs.cancel(id));
+  handle('captions-save',async(id,input)=>{const r=storage.list().find(r=>r.id===id);if(!r)throw new Error('Grabación no encontrada.');const document=await storage.captions.save(id,input,r.duration);await captionJobs.saved(id,document);return document;},true);
   handle('append-source', (id, kind, chunk, position) => storage.appendSource(id, kind, chunk, position), true);
   handle('finish-sources', (id, meta, duration) => storage.finishSources(id, meta, duration), true);
   handle('abort-sources', id => storage.abortSources(id), true);
@@ -237,7 +241,7 @@ export function registerIPC() {
     if (exports.has(id)) throw new Error('Espera a que termine la descarga.');
     if (recording.saved && title === recording.title) return true;
     if (choice === 'save') { await storage.save(id, validTitle(title)); return true; }
-    if (!recording.saved) { await storage.discardTemporary(id); await clearEditorCache(id); }
+    if (!recording.saved) { await captionJobs.cancel(id);await storage.discardTemporary(id); await clearEditorCache(id); }
     return true;
   }, true);
   handle('rename', (id, title) => storage.rename(id, title), true);
@@ -245,6 +249,7 @@ export function registerIPC() {
     const r = storage.list().find(r => r.id === id); if (!r) throw new Error('Grabación no encontrada.');
     const answer = await dialog.showMessageBox(windows.main, { type: 'warning', message: `¿Eliminar “${r.title}”?`, detail: r.saved ? 'El archivo se moverá a la Papelera de Windows.' : 'Se eliminarán definitivamente esta grabación sin guardar y sus archivos temporales.', buttons: ['Cancelar', r.saved ? 'Mover a la Papelera' : 'Eliminar definitivamente'], defaultId: 0, cancelId: 0 });
     if (answer.response !== 1) return false;
+    await captionJobs.cancel(id);
     const removed = r.saved ? await storage.trash(id, file => shell.trashItem(file)) : await storage.discardTemporary(id);
     await clearEditorCache(id); return removed;
   };
@@ -255,7 +260,7 @@ export function registerIPC() {
     if (unique.some(id => !storage.list().some(r => r.id === id))) throw new Error('Una grabación seleccionada ya no existe.');
     const answer = await dialog.showMessageBox(windows.main, { type: 'warning', message: `¿Eliminar ${unique.length} grabaciones?`, detail: 'Los archivos se moverán a la Papelera de Windows.', buttons: ['Cancelar', 'Mover a la Papelera'], defaultId: 0, cancelId: 0 });
     if (answer.response !== 1) return 0;
-    for (const id of unique) { await storage.trash(id, file => shell.trashItem(file)); await clearEditorCache(id); }
+    for (const id of unique) { await captionJobs.cancel(id);await storage.trash(id, file => shell.trashItem(file)); await clearEditorCache(id); }
     return unique.length;
   }, true);
   handle('thumbnail', async id => { const image = await nativeImage.createThumbnailFromPath(storage.getPath(id), { width: 192, height: 108 }); return image.isEmpty() ? null : image.toDataURL(); });

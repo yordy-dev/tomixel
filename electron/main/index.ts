@@ -1,3 +1,4 @@
+import {CaptionJobs} from './caption-jobs';
 import { app, dialog, globalShortcut, Menu, session, protocol, powerSaveBlocker, Tray } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -17,6 +18,7 @@ if (process.env.LOCAL_RECORDER_TEST_DIR) app.setPath('userData', path.resolve(pr
 export const preferences = new Preferences();
 export const windows = new Windows();
 export let storage: RecordingStore;
+export const captionJobs=new CaptionJobs(()=>storage,path.join(app.isPackaged?process.resourcesPath:path.resolve('.cache'),'whisper','whisper-cli.exe'),process.env.LOCAL_RECORDER_PACKAGED_TEST==='1'&&process.env.LOCAL_RECORDER_SPEECH_CACHE?path.resolve(process.env.LOCAL_RECORDER_SPEECH_CACHE):path.join(app.getPath('userData'),'speech-models'),value=>{if(windows.main&&!windows.main.isDestroyed())windows.main.webContents.send('captions-state',value);});
 export let state: Status = { phase: 'idle', elapsed: 0, mic: false, camera: false };
 export let shortcutErrors: string[] = [];
 export let recovered = 0;
@@ -33,6 +35,7 @@ export function setStatus(next: Status) {
   const wasActive = recordingActive();
   state = next;
   const active = ['preparing', 'countdown', 'recording', 'paused', 'finishing'].includes(state.phase);
+  captionJobs.setRecording(active);
   if (active) clickMonitor.activate(); else clickMonitor.stop();
   if (active && blockId === undefined) blockId = powerSaveBlocker.start('prevent-display-sleep');
   if (!active && blockId !== undefined) { powerSaveBlocker.stop(blockId); blockId = undefined; }
@@ -172,5 +175,5 @@ else {
   }).catch(e => { dialog.showErrorBox('Tomixel', String(e)); app.quit(); });
 }
 app.on('before-quit', () => { quitting = true; windows.persistPosition(); });
-app.on('will-quit', () => { tray?.destroy(); tray = null; globalShortcut.unregisterAll(); clickMonitor.stop(); void storage?.closeHandles(); });
+app.on('will-quit', () => { tray?.destroy(); tray = null; globalShortcut.unregisterAll(); clickMonitor.stop(); void captionJobs.close().finally(()=>storage?.closeHandles()); });
 app.on('window-all-closed', () => {});

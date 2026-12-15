@@ -1,3 +1,5 @@
+import {paintCaptions,captionPlan,loadCaptionFont} from './caption-render';
+import {captionsEnabled,type CaptionDocument} from '../../shared/captions';
 import {fillRect,formatLayout,framingAt,type EditorFormat,type EditorSources} from '../../shared/reframe';
 import {gradientLine,type PresentationLayout,type Rect} from '../../shared/presentation';
 import type {PresentationAssets} from '../../shared/types';
@@ -28,15 +30,15 @@ export function presentationLayers(layout:PresentationLayout) {
 function titleColor(layout:PresentationLayout) { const rgb=layout.background.colors.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));const luminance=rgb.reduce((sum,c)=>sum+c[0]*.2126+c[1]*.7152+c[2]*.0722,0)/2;return luminance>145?'#29323d':'#fff'; }
 function mask(rect:Rect,radius:number) { const canvas=surface(rect.width,rect.height),ctx=context(canvas);ctx.fillStyle='#000';ctx.fillRect(0,0,rect.width,rect.height);ctx.fillStyle='#fff';roundPath(ctx,{x:0,y:0,width:rect.width,height:rect.height},radius);ctx.fill();return canvas; }
 function png(canvas:HTMLCanvasElement):Promise<ArrayBuffer> { return new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(blob)void blob.arrayBuffer().then(resolve,reject);else reject(new Error('No se pudo preparar el fondo para exportar.'));},'image/png')); }
-export async function makePresentationAssets(format:EditorFormat,width:number,sources?:EditorSources):Promise<PresentationAssets> {
-  const layout=formatLayout(format,width,sources),layers=presentationLayers(layout);
+export async function makePresentationAssets(format:EditorFormat,width:number,sources?:EditorSources,captions?:CaptionDocument|null):Promise<PresentationAssets> {
+  if(captionsEnabled(format)&&captions?.cues.length)await loadCaptionFont();const layout=formatLayout(format,width,sources);if(captionsEnabled(format)&&captions?.cues.length)layout.title=null;const layers=presentationLayers(layout);
   const [base,decoration,screenMask,cameraMask]=await Promise.all([png(layers.base),png(layers.decoration),png(mask(layout.screen,layout.screenRadius)),png(mask(layout.camera,layout.cameraRadius))]);
-  return {width:layout.width,height:layout.height,base,decoration,screenMask,cameraMask};
+  return {width:layout.width,height:layout.height,base,decoration,screenMask,cameraMask,...(captionsEnabled(format)&&captions?.cues.length?{captions:captionPlan(captions,format,width)}:{})};
 }
 interface PaintCache {key:string;layout:PresentationLayout;base:HTMLCanvasElement;decoration:HTMLCanvasElement;fit:HTMLCanvasElement}
 const cache=new WeakMap<CanvasRenderingContext2D,PaintCache>();
-function paintCache(ctx:CanvasRenderingContext2D,format:EditorFormat,width:number,sources:EditorSources) {
-  const layout=formatLayout(format,width,sources),key=JSON.stringify(layout),previous=cache.get(ctx);if(previous?.key===key)return previous;
+function paintCache(ctx:CanvasRenderingContext2D,format:EditorFormat,width:number,sources:EditorSources,captions?:CaptionDocument|null) {
+  const layout=formatLayout(format,width,sources);if(captionsEnabled(format)&&captions?.cues.length)layout.title=null;const key=JSON.stringify(layout),previous=cache.get(ctx);if(previous?.key===key)return previous;
   const layers=presentationLayers(layout),next={key,layout,...layers,fit:surface(layout.screen.width,layout.screen.height)};cache.set(ctx,next);return next;
 }
 export function screenFraming(format:EditorFormat,sources:EditorSources,time:number) { return format.output==='horizontal'?{x:.5,y:.5,fit:1}:framingAt(format,sources.cursor,time,sources.duration); }
@@ -54,14 +56,14 @@ function paintScreen(ctx:CanvasRenderingContext2D,screen:HTMLVideoElement,source
   }
   ctx.restore();
 }
-export function paintPresentation(ctx:CanvasRenderingContext2D,screen:HTMLVideoElement,camera:HTMLVideoElement,sources:EditorSources,format:EditorFormat,time:number,width:number) {
+export function paintPresentation(ctx:CanvasRenderingContext2D,screen:HTMLVideoElement,camera:HTMLVideoElement,sources:EditorSources,format:EditorFormat,time:number,width:number,captions?:CaptionDocument|null) {
   if(screen.readyState<2||camera.readyState<2)return false;
-  const layers=paintCache(ctx,format,width,sources),layout=layers.layout;
+  const layers=paintCache(ctx,format,width,sources,captions),layout=layers.layout;
   if(ctx.canvas.width!==layout.width||ctx.canvas.height!==layout.height){ctx.canvas.width=layout.width;ctx.canvas.height=layout.height;}
   quality(ctx);
   ctx.drawImage(layers.base,0,0);paintScreen(ctx,screen,sources,format,time,layers);ctx.drawImage(layers.decoration,0,0);
   const target=layout.camera,rect=fillRect(camera.videoWidth,camera.videoHeight,target.width,target.height,{x:.5,y:.5});
   ctx.save();roundPath(ctx,target,layout.cameraRadius);ctx.clip();
   if(sources.mirror){ctx.translate(target.x*2+target.width,0);ctx.scale(-1,1);}
-  ctx.drawImage(camera,rect.x,rect.y,rect.width,rect.height,target.x,target.y,target.width,target.height);ctx.restore();return true;
+  ctx.drawImage(camera,rect.x,rect.y,rect.width,rect.height,target.x,target.y,target.width,target.height);ctx.restore();paintCaptions(ctx,format,time,width,captions);return true;
 }

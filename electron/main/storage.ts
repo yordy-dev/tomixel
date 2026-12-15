@@ -1,3 +1,4 @@
+import {RecordingCaptions} from './recording-captions';
 import fs from 'node:fs/promises';
 import { constants } from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,8 @@ export class RecordingStore {
   private headers = new Map<string, { offset: number; scale: number } | null>();
   private writes:Promise<void>=Promise.resolve();
   readonly sources: RecordingSources;
-  constructor(public root: string) { this.sources = new RecordingSources(root); }
+  readonly captions:RecordingCaptions;
+  constructor(public root: string) { this.sources = new RecordingSources(root); this.captions=new RecordingCaptions(root); }
   private get index() { return path.join(this.root, 'recordings.json'); }
   private directory(saved: boolean) { return path.join(this.root, saved ? 'recordings' : '.pending'); }
   async init() {
@@ -67,6 +69,7 @@ export class RecordingStore {
       }
     }
     this.entries = (await Promise.all(this.entries.map(async r => await fs.access(this.file(r)).then(() => r, () => null)))).filter((r): r is Recording => r !== null);
+    await this.captions.prune(new Set(this.entries.map(r=>r.id)));
     await this.persist();
     return recovered;
   }
@@ -78,6 +81,9 @@ export class RecordingStore {
   private file(r: Recording) { return path.join(this.directory(r.saved), r.filename); }
   getPath(id: string) { return this.file(this.find(id)); }
   getSourcePath(id: string, kind: SourceKind) { const r = this.find(id); if (!r.hasSources) throw new Error('Esta toma no tiene fuentes separadas.'); return this.sources.file(id, kind); }
+  appendVoice(id:string,data:unknown){if(!this.active.has(id))throw new Error('No hay una grabación activa.');return this.captions.appendVoice(id,data);}
+  finishVoice(id:string){if(!this.active.has(id))throw new Error('No hay una grabación activa.');return this.captions.finishVoice(id);}
+  abortVoice(id:string){if(!this.active.has(id))throw new Error('No hay una grabación activa.');return this.captions.abortVoice(id);}
   appendSource(id: string, kind: SourceKind, data: unknown, position?: number) { if (!this.active.has(id)) throw new Error('No hay una grabación activa.'); return this.sources.append(id, kind, data, position); }
   finishSources(id: string, input: unknown, duration: number) { if (!this.active.has(id) || !Number.isFinite(duration) || duration <= 0 || duration > 604800) throw new Error('No hay una grabación activa válida.'); return this.sources.finish(id, input, duration); }
   async abortSources(id: string) { if (!this.active.has(id)) throw new Error('No hay una grabación activa.'); await this.sources.remove(id); }
@@ -107,7 +113,7 @@ export class RecordingStore {
   }
   async abort(id: string) {
     const handle = this.active.get(id); if (!handle) return;
-    await this.sources.remove(id);
+    await this.sources.remove(id); await this.captions.remove(id);
     const stat = await handle.stat();
     if (stat.size) { await this.finish(id, 0); return; }
     await handle.close(); this.active.delete(id); this.headers.delete(id);
@@ -127,7 +133,7 @@ export class RecordingStore {
     const title = `Grabación ${date.toLocaleDateString('sv-SE')} ${date.toTimeString().slice(0, 5).replace(':', '-')}`;
     const hasSources = !!await this.sources.read(id);
     if (!hasSources) await this.sources.remove(id);
-    const r: Recording = { id, title, filename, createdAt: date.toISOString(), duration, size: stat.size + (hasSources ? await this.sources.bytes(id) : 0), saved: false, recovered: false, cuts: [], ...(hasSources ? { hasSources: true } : {}) };
+    const r: Recording = { id, title, filename, createdAt: date.toISOString(), duration, size: stat.size + (hasSources ? await this.sources.bytes(id) : 0) + await this.captions.bytes(id), saved: false, recovered: false, cuts: [], ...(hasSources ? { hasSources: true } : {}) };
     this.entries.push(r); await this.persist(); return r;
   }
   async save(id: string, title: unknown) {
@@ -167,7 +173,7 @@ export class RecordingStore {
     this.entries = this.entries.filter(entry => entry.id !== id);
     try { await this.persist(); } catch (e) { this.entries.push(r); await fs.rename(tomb, file); throw e; }
     await fs.unlink(tomb);
-    await this.sources.remove(id);
+    await this.sources.remove(id); await this.captions.remove(id);
     return true;
   }
   async trash(id: string, moveToTrash: (file: string) => Promise<void>) {
@@ -183,12 +189,12 @@ export class RecordingStore {
       await fs.rename(tomb, file).catch(() => {});
       throw e;
     }
-    await this.sources.remove(id);
+    await this.sources.remove(id); await this.captions.remove(id);
     return true;
   }
   async discardTemporary(id: string) {
     if (this.find(id).saved) throw new Error('Un borrador guardado no se puede descartar como temporal.');
     return this.trash(id, file => fs.unlink(file));
   }
-  async closeHandles() { for (const handle of this.active.values()) await handle.close().catch(() => {}); this.active.clear(); await this.sources.close(); }
+  async closeHandles() { for (const handle of this.active.values()) await handle.close().catch(() => {}); this.active.clear(); await this.sources.close(); await this.captions.close(); }
 }

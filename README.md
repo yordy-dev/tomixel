@@ -78,12 +78,15 @@ Tomixel es una grabadora de pantalla local para Windows. Reúne captura, cámara
 - Catálogo Horizontal 16:9 con seis diseños y fondos personalizables.
 - Vertical 9:16 (30/70, 40/60 o 50/50), Retrato 4:5 (40/60) y Cuadrado 1:1 (50/50).
 - Encuadres Fijo, Seguir y Mostrar todo por tramos en los formatos verticales y cuadrados.
+- Subtítulos automáticos en español en el diseño horizontal Presentación, con texto editable y guardado por toma.
 - Capturas de área enviadas al portapapeles.
 - Recuperación de grabaciones después de un cierre inesperado.
 
 Los diseños requieren una toma nueva iniciada con cámara para disponer de pantalla y cámara independientes. En el editor, abre **Formato** y elige la distribución en el panel junto al video. Cada formato conserva sus ajustes y los cambios se ven mientras reproduces la grabación. Las grabaciones antiguas siguen disponibles en Original. [Guía del catálogo](docs/IMPLEMENTACION_CATALOGO_FORMATOS.md).
 
 En los cuatro formatos, la app conserva automáticamente el detalle de la pantalla. Cuando hace falta una salida mayor, puede aumentar el tiempo de exportación y el tamaño del archivo.
+
+En **Horizontal → Presentación**, los subtítulos se generan automáticamente al terminar la grabación y elegir el diseño. Abre **Subtítulos → Editar texto** para corregir palabras; también puedes ocultarlos. Aparecen junto a la cámara y se incluyen en el MP4 con los cortes. La primera vez se descarga un modelo de unos 191 MB; después el reconocimiento funciona localmente. Necesita tiempo de procesamiento y puede cometer errores. Las tomas nuevas conservan el micrófono separado; las antiguas pueden incluir voces del sistema en la transcripción.
 
 ## Descargar y empezar
 
@@ -105,7 +108,7 @@ Tomixel no ofrece actualmente versiones para macOS o Linux.
 
 ## Privacidad
 
-Tomixel procesa y guarda las grabaciones localmente. No requiere una cuenta y no realiza una subida obligatoria a servicios externos. El repositorio excluye grabaciones, configuraciones personales, resultados de pruebas y archivos de compilación locales.
+Tomixel procesa y guarda las grabaciones localmente. El reconocimiento de subtítulos no envía el audio a un servicio externo; el motor y los modelos provienen de whisper.cpp, y los subtítulos utilizan Noto Sans con licencia OFL. No requiere una cuenta y no realiza una subida obligatoria a servicios externos. El repositorio excluye grabaciones, configuraciones personales, resultados de pruebas y archivos de compilación locales.
 
 <details>
 <summary><strong>Desarrollo local</strong></summary>
