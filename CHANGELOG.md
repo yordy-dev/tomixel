@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.8.11
+
+- Subtítulos automáticos en Horizontal, Vertical, Retrato y Cuadrado, con los cuatro estilos y Personalizar.
+- Arrastrar el texto sobre el video pausado cambia su ubicación; un clic sigue permitiendo editar la frase.
+- Posiciones independientes por formato, restauración y exportación MP4 con la misma geometría de la vista previa.
+
 ## 1.8.10
 
 - La barra de reproducción tiene prioridad sobre la edición del subtítulo. El clic para editar se limita al texto visible y distingue un clic de un arrastre.

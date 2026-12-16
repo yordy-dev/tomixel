@@ -78,7 +78,7 @@ Tomixel es una grabadora de pantalla local para Windows. Reúne captura, cámara
 - Catálogo Horizontal 16:9 con seis diseños y fondos personalizables.
 - Vertical 9:16 (30/70, 40/60 o 50/50), Retrato 4:5 (40/60) y Cuadrado 1:1 (50/50).
 - Encuadres Fijo, Seguir y Mostrar todo por tramos en los formatos verticales y cuadrados.
-- Subtítulos automáticos en español en el diseño horizontal Presentación, con texto editable y guardado por toma.
+- Subtítulos automáticos en español en Horizontal, Vertical, Retrato y Cuadrado, con texto editable y ubicación guardada por formato.
 - Capturas de área enviadas al portapapeles.
 - Recuperación de grabaciones después de un cierre inesperado.
 
@@ -86,7 +86,7 @@ Los diseños requieren una toma nueva iniciada con cámara para disponer de pant
 
 En los cuatro formatos, la app conserva automáticamente el detalle de la pantalla. Cuando hace falta una salida mayor, puede aumentar el tiempo de exportación y el tamaño del archivo.
 
-En **Horizontal → Presentación**, los subtítulos se generan automáticamente al terminar la grabación y elegir el diseño. Las palabras aparecen progresivamente. Para corregirlas, pausa y haz clic en el texto del video; puedes editar lo visible o la frase completa. También puedes ocultarlos desde Subtítulos. Allí encontrarás Clásico, Acento, Etiqueta y Una palabra, además de Personalizar para ajustar su apariencia. Para rehacer una transcripción anterior, usa Volver a reconocer; reemplaza el texto de esa toma. Aparecen junto a la cámara y se incluyen en el MP4 con los cortes. La primera vez se descarga un modelo de unos 574 MB; después el reconocimiento funciona localmente. Necesita tiempo de procesamiento y puede cometer errores. Las tomas nuevas conservan el micrófono separado; las antiguas pueden incluir voces del sistema en la transcripción.
+En **Horizontal, Vertical, Retrato y Cuadrado**, los subtítulos se generan automáticamente al elegir el formato en el editor. Las palabras aparecen progresivamente. Para corregirlas, pausa y haz clic en el texto del video; puedes editar lo visible o la frase completa. Arrastra el bloque para moverlo: la ubicación se conserva por formato y Restablecer ubicación recupera el lugar inicial. También puedes ocultarlos desde Subtítulos. Allí encontrarás Clásico, Acento, Etiqueta y Una palabra, además de Personalizar para ajustar su apariencia. Para rehacer una transcripción anterior, usa Volver a reconocer; reemplaza el texto de esa toma. Se adaptan al formato elegido y se incluyen en el MP4 con su ubicación y los cortes. La primera vez se descarga un modelo de unos 574 MB; después el reconocimiento funciona localmente. Necesita tiempo de procesamiento y puede cometer errores. Las tomas nuevas conservan el micrófono separado; las antiguas pueden incluir voces del sistema en la transcripción.
 
 ## Descargar y empezar
 
