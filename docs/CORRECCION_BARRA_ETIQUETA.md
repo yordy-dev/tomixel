@@ -16,3 +16,5 @@ La prueba sobre el instalador anterior reprodujo el fondo anticipado: medía lo 
 - Integridad del instalador, app.asar y 43 archivos nativos verificada: `test-results/installer-1.8.10.json`. SHA-256 del instalador: `bd3c9895b4aae547a4a980ac7ca16ff2ffc102331f088e3a3b81358c5e447d5f`.
 
 La prueba empaquetada usa un perfil aislado y se cierra al terminar; no sustituye automáticamente una instancia anterior que el usuario tenga abierta. Para usar los cambios, instalar y abrir 1.8.10.
+
+Código `f2da738`, subido a `main` y etiquetado `v1.8.10`. [Actualización publicada](https://github.com/yordy-dev/tomixel/releases/tag/v1.8.10). La descarga pública del instalador y de SHA256 se verificó sin autenticación, con tamaños y hashes coincidentes: `test-results/release-1.8.10.json`.
