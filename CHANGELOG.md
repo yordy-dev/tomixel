@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 1.8.10
+
+- La barra de reproducción tiene prioridad sobre la edición del subtítulo. El clic para editar se limita al texto visible y distingue un clic de un arrastre.
+- El fondo de Etiqueta acompaña las palabras reveladas, sin sombrear la oración futura ni reservar una segunda fila vacía. Mismos márgenes y geometría en vista previa y MP4.
+
 ## 1.8.9
 
 - Reconocimiento local con Whisper large-v3-turbo cuantizado, alineación por palabra sobre el audio original y vocabulario de Tomixel. Requiere un modelo de unos 574 MB y más tiempo de procesamiento.

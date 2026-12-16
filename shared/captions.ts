@@ -2,11 +2,12 @@ import {presetBackground} from './presentation';
 import type {EditorFormat} from './reframe';
 import {tokenWords,type CaptionWord} from './caption-words';
 import {normalizeCaptionStyle} from './caption-style';
+import {progressivePages} from './caption-words';
 export const captionAppearance=(format:EditorFormat)=>normalizeCaptionStyle(format.captionStyle);
 export interface CaptionCue {id:string;start:number;end:number;text:string;words?:CaptionWord[]}
 export interface CaptionDocument {version:1;revision:number;source:'microphone'|'mixed';language:'es';cues:CaptionCue[]}
 export interface CaptionState {id:string;phase:'idle'|'downloading'|'transcribing'|'ready'|'empty'|'error'|'paused';message:string;percent?:number;document:CaptionDocument|null;source:'microphone'|'mixed'}
-export interface CaptionLines {id:string;pages:string[][];widths?:number[][];wordWidths?:number[]}
+export interface CaptionLines {id:string;pages:string[][];widths?:number[][];wordWidths?:number[];revealWidths?:number[][]}
 export interface CaptionPlan {revision:number;entries:CaptionLines[]}
 export const captionFont='Noto Sans';
 export const isPresentation=(format:EditorFormat)=>format.output==='horizontal'&&format.horizontal?.design==='presentacion';
@@ -73,7 +74,7 @@ function captionEntry(e:CaptionLines,cue:CaptionCue):CaptionLines {
   if(!e||e.id!==cue.id||!Array.isArray(e.pages)||!e.pages.length||e.pages.length>100)throw new Error('La distribución del subtítulo no es válida.');
   const pages=e.pages.map(captionPage);if(captionText(pages.flat().join(' ')).replace(/ /g,'')!==cue.text.replace(/ /g,''))throw new Error('El texto del subtítulo cambió. Vuelve a exportar.');
   if(e.widths!==undefined&&(!Array.isArray(e.widths)||e.widths.length!==pages.length||e.widths.some((row,i)=>!Array.isArray(row)||row.length!==pages[i].length||row.some(n=>!Number.isFinite(n)||n<0||n>32768))))throw new Error('Las medidas del subtítulo no son válidas.');
-  if(e.wordWidths!==undefined&&(!Array.isArray(e.wordWidths)||e.wordWidths.length!==cue.text.split(' ').length||e.wordWidths.some(n=>!Number.isFinite(n)||n<0||n>32768)))throw new Error('Las medidas de palabras no son válidas.');return {id:e.id,pages,...(e.wordWidths?{wordWidths:e.wordWidths}:{}),...(e.widths?{widths:e.widths}:{})};
+  if(e.wordWidths!==undefined&&(!Array.isArray(e.wordWidths)||e.wordWidths.length!==cue.text.split(' ').length||e.wordWidths.some(n=>!Number.isFinite(n)||n<0||n>32768)))throw new Error('Las medidas de palabras no son válidas.');if(e.revealWidths!==undefined){const frames=progressivePages(cue,pages);if(!Array.isArray(e.revealWidths)||e.revealWidths.length!==frames.length||e.revealWidths.some((row,i)=>!Array.isArray(row)||row.length!==frames[i].lines.length||row.some(n=>!Number.isFinite(n)||n<0||n>32768)))throw new Error('Las medidas del texto visible no son válidas.');}return {id:e.id,pages,...(e.revealWidths?{revealWidths:e.revealWidths}:{}),...(e.wordWidths?{wordWidths:e.wordWidths}:{}),...(e.widths?{widths:e.widths}:{})};
 }
 export function validateCaptionPlan(input:unknown,doc:CaptionDocument):CaptionPlan {
   const p=input as CaptionPlan;if(!p||p.revision!==doc.revision||!Array.isArray(p.entries)||p.entries.length!==doc.cues.length)throw new Error('Los subtítulos cambiaron. Vuelve a exportar.');return {revision:p.revision,entries:p.entries.map((e,i)=>captionEntry(e,doc.cues[i]))};
