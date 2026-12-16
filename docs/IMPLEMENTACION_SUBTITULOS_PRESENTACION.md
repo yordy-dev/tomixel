@@ -7,7 +7,7 @@ Fecha: 2026-12-15. Base: fad73c9 / Tomixel 1.8.7. Autorización: el usuario apro
 - [x] Subtítulos persistentes y editables por toma; activar automáticamente en Presentación, ocultar y reintentar, estados de descarga/proceso/silencio/fallo, sin bloquear reproducción ni duplicar trabajos. Interrumpir al grabar o eliminar la toma.
 - [x] Franja inferior junto a la cámara, dos líneas como máximo, fuente proporcional de 44 px a 1080p, contraste y transición breve. Mantener título guardado y mostrarlo al ocultar subtítulos. Conservar todos los diseños y geometrías aprobados.
 - [x] Una línea temporal original para subtítulos, pausas y cortes. Mismos textos, saltos y zonas en vista previa y MP4. Exportación explícita cuando el reconocimiento aún no terminó.
-- [ ] Validar dominio, persistencia/limpieza, micrófono separado, motor real con voz y silencio, edición, posiciones/fondos, cortes, exportación, fallos y cancelación. Probar empaquetado y dejar la app lista; publicar actualización con verificación de descarga cuando esté completa.
+- [x] Validar dominio, persistencia/limpieza, micrófono separado, motor real con voz y silencio, edición, posiciones/fondos, cortes, exportación, fallos y cancelación. Probar empaquetado y dejar la app lista; publicar actualización con verificación de descarga cuando esté completa.
 
 No se promete reconocimiento infalible ni tiempo de procesamiento sin medir. Las tomas antiguas solo tienen audio mezclado: se advertirá al usuario. No se cambiarán la voz, cámara, teleprompter, zoom ni otros formatos.
 
@@ -23,6 +23,7 @@ No se promete reconocimiento infalible ni tiempo de procesamiento sin medir. Las
 - Captura empaquetada: `test-results/vertical-recording-1797348628566/results.json`. El video contiene micrófono y sistema; la pista auxiliar conserva micrófono y silencio al desactivarlo. La fuente de prueba conserva referencias explícitas a sus AudioContexts para no perder el tono simulado por recolección de basura.
 - Instalador extraído: versión 1.8.8 y app.asar verificados, junto con 43 archivos del motor nativo. La ejecución empaquetada se prueba en perfiles aislados; no equivale a sobrescribir la instalación personal de Windows.
 - Calidad complementaria: Dryer no encontró candidatos duplicados; Crapper informó complejidad sin cobertura instrumentada, por lo que no se afirma una puntuación CRAP validada. Mutator no terminó por un bloqueo de archivos de Windows al limpiar su worker; no se cuenta como prueba aprobada.
+- Regresión empaquetada: `test-results/presentation-editor-1797348673781/results.json` y `test-results/design-miniatures-1797348790396/results.json`, aprobadas. Release, instalador, descarga pública y app abierta verificados: [entrega 1.8.8](PUBLICACION_1.8.8.md).
 
 ## Límites prácticos
 
