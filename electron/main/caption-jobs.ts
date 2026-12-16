@@ -16,7 +16,7 @@ export class CaptionJobs {
   private recording(id:string){const r=this.store().list().find(r=>r.id===id);if(!r)throw new Error('Grabación no encontrada.');return r;}
   private publish(state:CaptionState){this.states.set(state.id,state);this.notify(state);return state;}
   async state(id:string):Promise<CaptionState>{
-    const r=this.recording(id),document=await this.store().captions.read(id,r.duration),source=document?.source||(await this.store().captions.voice(id)?'microphone':'mixed');
+    const live=this.states.get(id);if(this.active?.id===id&&live)return live;const r=this.recording(id),document=await this.store().captions.read(id,r.duration),source=document?.source||(await this.store().captions.voice(id)?'microphone':'mixed');
     if(document)return {id,phase:document.cues.length?'ready':'empty',message:document.cues.length?'Subtítulos listos':'No se detectó voz.',document,source};
     return this.states.get(id)||{id,phase:'idle',message:'',document:null,source};
   }
@@ -24,22 +24,22 @@ export class CaptionJobs {
     const epoch=this.epoch,stamp=this.canceled.get(id)||0,valid=()=>this.epoch===epoch&&(this.canceled.get(id)||0)===stamp;
     const result=this.requests.catch(()=>{}).then(()=>this.start(id,valid));this.requests=result;return result;
   }
-  private async start(id:string,valid:()=>boolean):Promise<CaptionState>{
+  private async start(id:string,valid:()=>boolean,force=false):Promise<CaptionState>{
     let state:CaptionState;try{state=await this.state(id);}catch(error){this.recording(id);return this.publish({id,phase:'error',message:error instanceof Error?error.message:'No se pudieron leer los subtítulos.',document:null,source:'mixed'});}
-    if(!valid()||state.document||this.active?.id===id)return state;
+    if(!valid()||state.document&&!force||this.active?.id===id)return state;
     if(this.blocked)return this.publish({...state,phase:'paused',message:'Se generarán al volver a revisar la toma.'});
     if(this.active){this.active.controller.abort();await this.active.done;}
     if(!valid()||this.blocked)return state;
     const job:CaptionJob={id,controller:new AbortController(),done:Promise.resolve()};this.active=job;
     state=this.publish({...state,phase:'downloading',message:'Preparando modelo local…',percent:0});job.done=this.generate(job,state).finally(()=>{if(this.active===job)this.active=null;});void job.done.catch(()=>{});return state;
   }
-  async retry(id:string){const r=this.recording(id);await this.cancel(id);await this.store().captions.retry(id,r.duration);return this.ensure(id);}
+  async retry(id:string){const r=this.recording(id);await this.cancel(id);await this.store().captions.retry(id,r.duration);const epoch=this.epoch,stamp=this.canceled.get(id)||0;const result=this.requests.catch(()=>{}).then(()=>this.start(id,()=>this.epoch===epoch&&(this.canceled.get(id)||0)===stamp,true));this.requests=result;return result;}
   async cancel(id:string){this.canceled.set(id,(this.canceled.get(id)||0)+1);const job=this.active;if(job?.id===id){job.controller.abort();await job.done;}this.states.delete(id);}
   setRecording(active:boolean){this.blocked=active;if(active&&this.active)this.active.controller.abort();}
   async close(){this.epoch++;this.active?.controller.abort();await this.requests.catch(()=>{});await this.active?.done;this.states.clear();}
-  async saved(id:string,document:CaptionDocument){return this.publish({id,phase:document.cues.length?'ready':'empty',message:document.cues.length?'Cambios guardados':'No se detectó voz.',document,source:document.source});}
+  async saved(id:string,document:CaptionDocument){if(this.active?.id===id)await this.cancel(id);return this.publish({id,phase:document.cues.length?'ready':'empty',message:document.cues.length?'Cambios guardados':'No se detectó voz.',document,source:document.source});}
   private progress(initial:CaptionState,signal:AbortSignal):Progress {
-    let state=initial,last=-1;return (phase,message,percent)=>{if(signal.aborted)return;if(percent!==undefined){percent=Math.floor(percent);if(percent===last&&phase===state.phase)return;last=percent;}state=this.publish({...state,phase,message,percent});};
+    let state:CaptionState={...initial,document:null};let last=-1;return (phase,message,percent)=>{if(signal.aborted)return;if(percent!==undefined){percent=Math.floor(percent);if(percent===last&&phase===state.phase)return;last=percent;}state=this.publish({...state,phase,message,percent});};
   }
   private ffmpeg(args:string[],signal:AbortSignal){return this.runtime.run(ffmpegStatic!.replace('app.asar','app.asar.unpacked'),args,signal);}
   private async input(id:string,signal:AbortSignal){
@@ -55,7 +55,7 @@ export class CaptionJobs {
     const detection=await this.runtime.run(path.join(path.dirname(this.engine),'whisper-vad-speech-segments.exe'),['-vm',models.vad,'-f',wav,'-t','2'],signal);
     if(/Final speech segments after filtering:\s*0\b/.test(detection))return [];
     if(!/VAD segment \d+:/.test(detection))throw new Error('No se pudo comprobar la voz. Reintenta los subtítulos.');
-    await this.runtime.run(this.engine,['-m',models.model,'-f',wav,'-l','es','-t','2','-p','1','-ng','-nfa','-dtw','small','-ojf','-of',output,'-pp','-ml','78','-sow','-sns'],signal,p=>progress('transcribing','Generando subtítulos…',(offset+length*p/100)/duration*100));
+    await this.runtime.run(this.engine,['-m',models.model,'-f',wav,'-l','es','-t','2','-p','1','-ng','-nfa','-dtw','large.v3.turbo','-ojf','-of',output,'-pp','-ml','78','-sow','-sns','--prompt','Tomixel.'],signal,p=>progress('transcribing','Generando subtítulos…',(offset+length*p/100)/duration*100));
     return whisperCues(JSON.parse(await fs.readFile(output+'.json','utf8')),offset,Math.min(duration,offset+length));
   }
   private async generate(job:CaptionJob,initial:CaptionState){
@@ -65,9 +65,9 @@ export class CaptionJobs {
       const models=await this.runtime.models(this.cache,signal,p=>progress('downloading','Descargando modelo local…',p));signal.throwIfAborted();
       const folder=this.store().captions.folder(id);await fs.mkdir(folder,{recursive:true});workspace=await fs.mkdtemp(path.join(folder,'work-'));
       const all:CaptionCue[]=[];for(let offset=0;offset<recording.duration;offset+=300){all.push(...await this.chunk(input,workspace,models,offset,Math.min(300,recording.duration-offset),recording.duration,signal,progress));if(all.length>100000)throw new Error('La transcripción contiene demasiados fragmentos.');}
-      signal.throwIfAborted();this.recording(id);const document=await this.store().captions.save(id,{version:1,revision:1,source,language:'es',cues:all},recording.duration,true);
+      signal.throwIfAborted();this.recording(id);const document=await this.store().captions.save(id,{version:1,revision:initial.document?.revision||1,source,language:'es',cues:all},recording.duration,!initial.document);
       this.publish({id,phase:document.cues.length?'ready':'empty',message:document.cues.length?'Subtítulos listos':'No se detectó voz.',percent:100,document,source});
-    }catch(error){this.publish(failure(state,signal,error));}
+    }catch(error){if(initial.document){let document=initial.document;try{document=await this.store().captions.read(id,this.recording(id).duration)||document;}catch{}state={...state,document};}this.publish(failure(state,signal,error));}
     finally{if(workspace)await fs.rm(workspace,{recursive:true,force:true}).catch(()=>{});}
   }
 }

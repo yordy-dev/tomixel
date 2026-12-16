@@ -1,6 +1,6 @@
 # Cuatro estilos y personalización
 
-Propuestas para aprobar; todavía no se integran al catálogo. Se mantienen la aparición progresiva y la edición directamente sobre el video.
+Propuestas aprobadas por el usuario e implementadas en 1.8.9. Se mantienen la aparición progresiva y la edición directamente sobre el video. Implementación y pruebas: [reconocimiento y estilos](IMPLEMENTACION_ESTILOS_RECONOCIMIENTO.md).
 
 | Estilo | Aspecto | Uso |
 | --- | --- | --- |

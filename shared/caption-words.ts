@@ -20,7 +20,8 @@ export function retimeCaption(cue:CaptionCue,text:string):CaptionCue{
   const words=[...old.slice(0,first),...distribute(next.slice(first,next.length-last),Math.min(start,end),end),...(last?old.slice(-last):[])];return {...cue,text:next.join(' '),words};
 }
 export interface CaptionFrame {start:number;end:number;lines:string[];fullLines:string[];from:number;count:number}
-export function progressivePages(cue:CaptionCue,pages:string[][]):CaptionFrame[]{
+export function progressivePages(cue:CaptionCue,pages:string[][],oneWord=false):CaptionFrame[]{
+  if(oneWord){const words=captionWords(cue);return words.map((w,i)=>({start:w.start,end:words[i+1]?.start??cue.end,lines:[w.text],fullLines:[w.text],from:i,count:i+1})).filter(f=>f.end>f.start);}
   const words=captionWords(cue),ends:number[]=[];let length=0;for(const w of words){length+=w.text.length;ends.push(length);}let offset=0;const frames:CaptionFrame[]=[];
   for(const fullLines of pages){const size=fullLines.join('').replace(/\s/g,'').length,from=ends.findIndex(n=>n>offset),to=ends.findIndex(n=>n>=offset+size);if(from<0)continue;
     for(let i=from;i<=(to<0?words.length-1:to);i++){let remaining=ends[i]-offset;const lines=fullLines.map(line=>{let result='';for(const c of line){if(c===' '){if(remaining>0)result+=c;}else if(remaining-->0)result+=c;}return result.trimEnd();});

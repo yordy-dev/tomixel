@@ -17,7 +17,7 @@ if(await fs.readFile(marker,'utf8').catch(()=>'')!==version){
   const license=await fetch('https://raw.githubusercontent.com/ggml-org/whisper.cpp/96ec4d9823e9d0211944172da35f9f29134af990/LICENSE');if(!license.ok)throw new Error('Falta la licencia del motor.');await fs.writeFile(path.join(root,'LICENSE.txt'),await license.text());await fs.writeFile(marker,version);
 }
 const fonts=path.resolve('public/fonts');await fs.mkdir(fonts,{recursive:true});
-for(const [name,remote]of [['NotoSans-SemiBold.ttf','hinted/ttf/NotoSans/NotoSans-SemiBold.ttf'],['OFL.txt','LICENSE']]){
+for(const [name,remote]of [['NotoSans-Regular.ttf','hinted/ttf/NotoSans/NotoSans-Regular.ttf'],['NotoSans-Bold.ttf','hinted/ttf/NotoSans/NotoSans-Bold.ttf'],['NotoSans-SemiBold.ttf','hinted/ttf/NotoSans/NotoSans-SemiBold.ttf'],['OFL.txt','LICENSE']]){
   const target=path.join(fonts,name);try{await fs.access(target);continue;}catch{}
   const r=await fetch(`https://raw.githubusercontent.com/notofonts/noto-fonts/ffebf8c1ee449e544955a7e813c54f9b73848eac/${remote}`);if(!r.ok)throw new Error(`No se pudo preparar ${name}`);await fs.writeFile(target,Buffer.from(await r.arrayBuffer()));
 }

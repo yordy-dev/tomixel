@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.8.9
+
+- Reconocimiento local con Whisper large-v3-turbo cuantizado, alineación por palabra sobre el audio original y vocabulario de Tomixel. Requiere un modelo de unos 574 MB y más tiempo de procesamiento.
+- Cuatro estilos de subtítulos: Clásico, Acento, Etiqueta y Una palabra. Personalizar permite ajustar tamaño, grosor, colores, aparición, contorno, sombra y fondo con opacidad. Se guardan por toma y se exportan en MP4.
+- La edición se realiza directamente en el video pausado; se retiraron Frase completa y los textos informativos solicitados.
+- Volver a reconocer rehace una transcripción guardada; un fallo conserva la anterior. Guardar una corrección interrumpe el reconocimiento pendiente para evitar que la sobrescriba.
+
 ## 1.8.8 - 2026-12-15
 
 - Subtítulos automáticos locales en español al elegir Presentación horizontal, con corrección de texto, ocultación, guardado por toma y exportación sincronizada con los cortes.

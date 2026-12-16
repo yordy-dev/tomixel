@@ -38,12 +38,12 @@ try{
  const original=recognized.document.cues[0],word=original.words[2];assert.ok(word,'Native word timestamps must exist');
  await page.locator('.final-video').evaluate((v,t)=>{v.pause();v.currentTime=t;},word.start+.01);await page.waitForTimeout(400);
  await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();
- const first=page.getByRole('textbox',{name:'Texto del subtítulo en el video',exact:true}),prefix=original.words.slice(0,3).map(w=>w.text).join(' ');
- assert.equal(await first.inputValue(),prefix);await first.fill('Saludos a Tomixel.');await first.press('Enter');
+ const first=page.getByRole('textbox',{name:'Texto del subtítulo en el video',exact:true}),prefix=original.text;
+ assert.equal(await first.inputValue(),prefix);await first.fill('Saludos a Tomixel. '+original.words.slice(3).map(w=>w.text).join(' '));await first.press('Enter');
  let partial;for(let i=0;i<100;i++){partial=(await page.evaluate(id=>window.desktop.captions(id),id)).document;if(partial.cues[0].text.startsWith('Saludos a Tomixel.'))break;await page.waitForTimeout(100);}
  assert.equal(partial.cues[0].text,'Saludos a Tomixel. '+original.words.slice(3).map(w=>w.text).join(' '));assert.equal(await page.locator('.final-video').evaluate(v=>v.paused),true);
  await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();await first.fill('Cambio cancelado');await first.press('Escape');assert.equal((await page.evaluate(id=>window.desktop.captions(id),id)).document.cues[0].text,partial.cues[0].text);
- await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();await page.getByRole('button',{name:'Frase completa',exact:true}).click();
+ await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Frase completa',exact:true}).count(),0);
  const corrected='Bienvenidos a Tomixel. Aquí explicamos una función y su gráfica.';await first.fill(corrected);await first.press('Enter');
  for(let i=0;i<100;i++){if((await page.evaluate(id=>window.desktop.captions(id),id)).document?.cues[0].text===corrected)break;await page.waitForTimeout(100);}
  let state=await page.evaluate(id=>window.desktop.captions(id),id);assert.ok(state.document.revision>=2);

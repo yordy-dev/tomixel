@@ -1,4 +1,4 @@
-import {captionsEnabled,type CaptionDocument} from '../../shared/captions';
+import {captionsEnabled,captionAppearance,type CaptionDocument} from '../../shared/captions';
 import {loadCaptionFont} from '../services/caption-render';
 import { useEffect, useRef, useState,type RefObject } from 'react';
 import { type EditorFormat, type EditorSources } from '../../shared/reframe';
@@ -62,7 +62,7 @@ export function VerticalPreview({ master, canvasRef, sources, format, click, dou
   const subtitle=useRef(captions);subtitle.current=captions;
   const latest=useRef(format),playback=useRef<VerticalPlayback|null>(null);latest.current=format;
   const [ready,setReady]=useState(false);
-  useEffect(()=>{playback.current?.sync();if(captionsEnabled(format)&&captions?.cues.length)void loadCaptionFont().then(()=>playback.current?.sync()).catch(fail);},[format,captions]);
+  useEffect(()=>{playback.current?.sync();if(captionsEnabled(format)&&captions?.cues.length)void loadCaptionFont(captionAppearance(format).weight).then(()=>playback.current?.sync()).catch(fail);},[format,captions]);
   useEffect(()=>{
     const main=master.current,context=canvasRef.current?.getContext('2d',{alpha:false});if(!main||!context)return;
     setReady(false);delete context.canvas.dataset.ready;

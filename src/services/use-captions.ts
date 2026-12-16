@@ -20,6 +20,6 @@ export function useCaptions(id:string,active:boolean){
   useEffect(()=>{if(!dirty.current)return;const timer=window.setTimeout(()=>void flush().catch(()=>{}),500);return()=>window.clearTimeout(timer);},[document,id]);
   function edit(cueId:string,text:string){const current=draft.current;if(!current)return;dirty.current=true;replace({...current,cues:current.cues.map(c=>c.id===cueId?retimeCaption(c,text):c)});}
   function remove(cueId:string){const current=draft.current;if(!current)return;dirty.current=true;replace({...current,cues:current.cues.filter(c=>c.id!==cueId)});}
-  async function retry(){setSaveError('');try{accept(await window.desktop.retryCaptions(id));}catch(reason){setSaveError(String(reason));}}
+  async function retry(){setSaveError('');try{await flush();accept(await window.desktop.retryCaptions(id));}catch(reason){setSaveError(String(reason));}}
   return {state,document,saving,saveError,edit,remove,flush,retry};
 }

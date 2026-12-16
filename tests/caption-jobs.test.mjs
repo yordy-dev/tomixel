@@ -40,3 +40,8 @@ test('Silence, missing audio and download failure leave the original intact and 
   finally{await jobs.close();await f.store.closeHandles();await fs.rm(f.root,{recursive:true,force:true});}
  }
 });
+test('Explicit re-recognition replaces cached automatic text, while failures preserve the previous subtitles',async()=>{
+ const f=await fixture(),options={},r=runtime(options),events=[],jobs=new CaptionJobs(()=>f.store,'test-engine',f.root,s=>events.push(s),r.api);
+ try{await jobs.ensure(f.ids[0]);await settle(jobs,f.ids[0]);const first=await f.store.captions.read(f.ids[0],4);await jobs.retry(f.ids[0]);await settle(jobs,f.ids[0]);const second=await f.store.captions.read(f.ids[0],4);assert.equal(second.revision,first.revision+1);assert.equal(r.counter.runs,2);options.downloadError=true;await jobs.retry(f.ids[0]);await delay(150);assert.deepEqual(await f.store.captions.read(f.ids[0],4),second);assert.ok(events.some(e=>e.phase==='error'));}
+ finally{await jobs.close();await f.store.closeHandles();await fs.rm(f.root,{recursive:true,force:true});}
+});

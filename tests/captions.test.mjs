@@ -42,3 +42,4 @@ test('Mic-only sidecars and caption corrections survive reopening and are remove
   await reopened.remove(id);assert.equal(await reopened.read(id,8),null);assert.equal(await reopened.voice(id),null);
  }finally{await fs.rm(root,{recursive:true,force:true});}
 });
+test('Automatic contrast respects a custom background with zero opacity',()=>{const base=format('bottom-left'),transparent={...base,captionStyle:{preset:'custom',background:true,backgroundColor:'#000000',opacity:0}};assert.equal(model.captionColor(transparent),model.captionColor(base));assert.equal(model.captionColor({...transparent,captionStyle:{...transparent.captionStyle,opacity:1}}),'#ffffff');});

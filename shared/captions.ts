@@ -1,10 +1,12 @@
 import {presetBackground} from './presentation';
 import type {EditorFormat} from './reframe';
 import {tokenWords,type CaptionWord} from './caption-words';
+import {normalizeCaptionStyle} from './caption-style';
+export const captionAppearance=(format:EditorFormat)=>normalizeCaptionStyle(format.captionStyle);
 export interface CaptionCue {id:string;start:number;end:number;text:string;words?:CaptionWord[]}
 export interface CaptionDocument {version:1;revision:number;source:'microphone'|'mixed';language:'es';cues:CaptionCue[]}
 export interface CaptionState {id:string;phase:'idle'|'downloading'|'transcribing'|'ready'|'empty'|'error'|'paused';message:string;percent?:number;document:CaptionDocument|null;source:'microphone'|'mixed'}
-export interface CaptionLines {id:string;pages:string[][]}
+export interface CaptionLines {id:string;pages:string[][];widths?:number[][];wordWidths?:number[]}
 export interface CaptionPlan {revision:number;entries:CaptionLines[]}
 export const captionFont='Noto Sans';
 export const isPresentation=(format:EditorFormat)=>format.output==='horizontal'&&format.horizontal?.design==='presentacion';
@@ -41,7 +43,8 @@ export function whisperCues(input:unknown,offset:number,duration:number):Caption
 }
 export function captionZone(format:EditorFormat,width:number) {
   const height=width*9/16,left=!format.horizontal?.position.endsWith('right');
-  return {x:width*(left?.26:.12),y:height*.815,width:width*.62,height:height*.16,fontSize:width*44/1920,lineHeight:width*56/1920};
+  const size=captionAppearance(format).size;
+  return {x:width*(left?.26:.12),y:height*.815,width:width*.62,height:height*.16,fontSize:width*size/1920,lineHeight:width*56/1920*size/44};
 }
 export function wrapCaption(text:string,measure:(text:string)=>number,width:number):string[][] {
   const lines:string[]=[];let line='';
@@ -68,17 +71,21 @@ function captionPage(page:unknown):string[] {
 }
 function captionEntry(e:CaptionLines,cue:CaptionCue):CaptionLines {
   if(!e||e.id!==cue.id||!Array.isArray(e.pages)||!e.pages.length||e.pages.length>100)throw new Error('La distribución del subtítulo no es válida.');
-  const pages=e.pages.map(captionPage);if(captionText(pages.flat().join(' ')).replace(/ /g,'')!==cue.text.replace(/ /g,''))throw new Error('El texto del subtítulo cambió. Vuelve a exportar.');return {id:e.id,pages};
+  const pages=e.pages.map(captionPage);if(captionText(pages.flat().join(' ')).replace(/ /g,'')!==cue.text.replace(/ /g,''))throw new Error('El texto del subtítulo cambió. Vuelve a exportar.');
+  if(e.widths!==undefined&&(!Array.isArray(e.widths)||e.widths.length!==pages.length||e.widths.some((row,i)=>!Array.isArray(row)||row.length!==pages[i].length||row.some(n=>!Number.isFinite(n)||n<0||n>32768))))throw new Error('Las medidas del subtítulo no son válidas.');
+  if(e.wordWidths!==undefined&&(!Array.isArray(e.wordWidths)||e.wordWidths.length!==cue.text.split(' ').length||e.wordWidths.some(n=>!Number.isFinite(n)||n<0||n>32768)))throw new Error('Las medidas de palabras no son válidas.');return {id:e.id,pages,...(e.wordWidths?{wordWidths:e.wordWidths}:{}),...(e.widths?{widths:e.widths}:{})};
 }
 export function validateCaptionPlan(input:unknown,doc:CaptionDocument):CaptionPlan {
   const p=input as CaptionPlan;if(!p||p.revision!==doc.revision||!Array.isArray(p.entries)||p.entries.length!==doc.cues.length)throw new Error('Los subtítulos cambiaron. Vuelve a exportar.');return {revision:p.revision,entries:p.entries.map((e,i)=>captionEntry(e,doc.cues[i]))};
 }
 export function captionColor(format:EditorFormat){
+  const style=captionAppearance(format);if(style.color!=='auto')return style.color;
   const bg=format.horizontal?.background||presetBackground('aula'),luminance=bg.colors.reduce((sum,color)=>sum+parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722,0)/2;
-  return luminance>145?'#202832':'#ffffff';
+  const ink=style.background?(parseInt(style.backgroundColor.slice(1,3),16)*.2126+parseInt(style.backgroundColor.slice(3,5),16)*.7152+parseInt(style.backgroundColor.slice(5,7),16)*.0722)*style.opacity+luminance*(1-style.opacity):luminance;return ink>145?'#202832':'#ffffff';
 }
 
 export function captionOutline(format:EditorFormat,width:number){
+  if(format.captionStyle)return captionAppearance(format).outline*width/1920;
   const luminance=(color:string)=>parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722;
   const colors=(format.horizontal?.background||presetBackground('aula')).colors;return Math.abs(luminance(colors[0])-luminance(colors[1]))>110?width*1.3/1920:0;
 }

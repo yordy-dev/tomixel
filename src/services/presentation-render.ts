@@ -1,5 +1,5 @@
 import {paintCaptions,captionPlan,loadCaptionFont} from './caption-render';
-import {captionsEnabled,type CaptionDocument} from '../../shared/captions';
+import {captionsEnabled,captionAppearance,type CaptionDocument} from '../../shared/captions';
 import {fillRect,formatLayout,framingAt,type EditorFormat,type EditorSources} from '../../shared/reframe';
 import {gradientLine,type PresentationLayout,type Rect} from '../../shared/presentation';
 import type {PresentationAssets} from '../../shared/types';
@@ -31,7 +31,7 @@ function titleColor(layout:PresentationLayout) { const rgb=layout.background.col
 function mask(rect:Rect,radius:number) { const canvas=surface(rect.width,rect.height),ctx=context(canvas);ctx.fillStyle='#000';ctx.fillRect(0,0,rect.width,rect.height);ctx.fillStyle='#fff';roundPath(ctx,{x:0,y:0,width:rect.width,height:rect.height},radius);ctx.fill();return canvas; }
 function png(canvas:HTMLCanvasElement):Promise<ArrayBuffer> { return new Promise((resolve,reject)=>canvas.toBlob(blob=>{if(blob)void blob.arrayBuffer().then(resolve,reject);else reject(new Error('No se pudo preparar el fondo para exportar.'));},'image/png')); }
 export async function makePresentationAssets(format:EditorFormat,width:number,sources?:EditorSources,captions?:CaptionDocument|null):Promise<PresentationAssets> {
-  if(captionsEnabled(format)&&captions?.cues.length)await loadCaptionFont();const layout=formatLayout(format,width,sources);if(captionsEnabled(format)&&captions?.cues.length)layout.title=null;const layers=presentationLayers(layout);
+  if(captionsEnabled(format)&&captions?.cues.length)await loadCaptionFont(captionAppearance(format).weight);const layout=formatLayout(format,width,sources);if(captionsEnabled(format)&&captions?.cues.length)layout.title=null;const layers=presentationLayers(layout);
   const [base,decoration,screenMask,cameraMask]=await Promise.all([png(layers.base),png(layers.decoration),png(mask(layout.screen,layout.screenRadius)),png(mask(layout.camera,layout.cameraRadius))]);
   return {width:layout.width,height:layout.height,base,decoration,screenMask,cameraMask,...(captionsEnabled(format)&&captions?.cues.length?{captions:captionPlan(captions,format,width)}:{})};
 }
