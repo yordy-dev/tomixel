@@ -22,4 +22,4 @@ Las pruebas usan perfiles aislados y fuentes sintéticas; no modifican las graba
 - [Tomixel 1.8.11 para Windows x64](https://github.com/yordy-dev/tomixel/releases/download/v1.8.11/Tomixel.Setup.1.8.11.exe).
 - [SHA256.txt](https://github.com/yordy-dev/tomixel/releases/download/v1.8.11/SHA256.txt).
 
-Estado: paquete comprobado, pendiente de publicación y verificación de descarga pública.
+Publicada como versión más reciente en GitHub Releases. El instalador y SHA256.txt se descargaron sin autenticación y coincidieron en tamaño y SHA-256 con los archivos probados. Evidencia: `test-results/release-1.8.11.json`. Código de la versión y etiqueta `v1.8.11`: `68a2b3c`.
