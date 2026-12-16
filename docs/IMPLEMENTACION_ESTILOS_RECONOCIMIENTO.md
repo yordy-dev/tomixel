@@ -27,3 +27,4 @@ Volver a reconocer genera un resultado nuevo sin borrar el anterior antes de ter
 - Reconocimiento y edición en la app empaquetada: `test-results/captions-editor-1797399573123/results.json`, aprobados.
 - Estilos en la app empaquetada: `test-results/caption-styles-editor-1797399705243/results.json`, aprobados los cuatro estilos y Personalizar, incluida exportación con pesos 400, 600 y 700 y reapertura del formato guardado.
 - Dryer no detectó candidatos duplicados en los cambios (`test-results/styles-dryer.log`). La primera invocación usó Python sin las dependencias del analizador; se repitió correctamente con su entorno instalado. No se afirma una prueba de mutación ni una revisión Goldfish.
+- Release y descarga pública verificadas; app abierta mediante arranque normal: [publicación 1.8.9](PUBLICACION_1.8.9.md).
