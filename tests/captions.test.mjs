@@ -31,7 +31,7 @@ test('Subtitle area mirrors beside the camera and scales independently from appr
 });
 test('ASS export uses validated original timing, two positioned lines and guards stale edits',()=>{
  const d=doc(),plan={revision:1,entries:d.cues.map(c=>({id:c.id,pages:[[c.text]]}))},ass=subtitleASS(format('bottom-left'),1920,d,plan);
- assert.match(ass,/PlayResX: 1920/);assert.match(ass,/0:00:01.00,0:00:04.00/);assert.match(ass,/\\fad\(80,80\)/);assert.match(ass,/Una función y su gráfica/);
+ assert.match(ass,/PlayResX: 1920/);assert.match(ass,/0:00:01.00,0:00:01.43/);assert.match(ass,/\\alpha&HFF&/);assert.match(ass,/Una función y su gráfica/);
  assert.throws(()=>subtitleASS(format('bottom-left'),1920,d,{...plan,revision:2}));assert.throws(()=>subtitleASS(format('bottom-left'),1920,d,{...plan,entries:plan.entries.slice(1)}));
 });
 test('Mic-only sidecars and caption corrections survive reopening and are removed with the take',async()=>{

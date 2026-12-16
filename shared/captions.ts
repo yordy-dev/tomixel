@@ -1,6 +1,7 @@
 import {presetBackground} from './presentation';
 import type {EditorFormat} from './reframe';
-export interface CaptionCue {id:string;start:number;end:number;text:string}
+import {tokenWords,type CaptionWord} from './caption-words';
+export interface CaptionCue {id:string;start:number;end:number;text:string;words?:CaptionWord[]}
 export interface CaptionDocument {version:1;revision:number;source:'microphone'|'mixed';language:'es';cues:CaptionCue[]}
 export interface CaptionState {id:string;phase:'idle'|'downloading'|'transcribing'|'ready'|'empty'|'error'|'paused';message:string;percent?:number;document:CaptionDocument|null;source:'microphone'|'mixed'}
 export interface CaptionLines {id:string;pages:string[][]}
@@ -19,7 +20,9 @@ function captionHeader(input:unknown):CaptionDocument {
 function captionCue(input:CaptionCue,duration:number):CaptionCue {
   const c=input;
   if(!c||typeof c.id!=='string'||!/^c[\w-]{1,80}$/.test(c.id)||![c.start,c.end].every(Number.isFinite)||c.start<0||c.end<=c.start||c.end>duration+.5)throw new Error('Los tiempos del subtítulo no son válidos.');
-  const text=captionText(c.text);if(!text)throw new Error('El subtítulo está vacío.');return {id:c.id,start:c.start,end:c.end,text};
+  const text=captionText(c.text);if(!text)throw new Error('El subtítulo está vacío.');
+  if(c.words!==undefined){let previous=c.start;if(!Array.isArray(c.words)||c.words.length>1000||c.words.map(w=>w?.text).join(' ')!==text)throw new Error('Las palabras no coinciden con el subtítulo.');for(const w of c.words){if(!w||![w.start,w.end].every(Number.isFinite)||w.start<previous||w.end<w.start||w.end>c.end+.001)throw new Error('Los tiempos de las palabras no son válidos.');previous=w.end;}}
+  return {id:c.id,start:c.start,end:c.end,text,...(c.words?{words:c.words.map(w=>({text:w.text,start:w.start,end:w.end}))}:{})};
 }
 export function normalizeCaptions(input:unknown,duration:number):CaptionDocument {
   const d=captionHeader(input);let previous=0;const ids=new Set<string>();
@@ -27,9 +30,10 @@ export function normalizeCaptions(input:unknown,duration:number):CaptionDocument
   return {version:1,revision:d.revision,source:d.source,language:'es',cues};
 }
 function whisperSegment(raw:unknown,offset:number,duration:number,previous:number,index:number):CaptionCue|undefined {
-  const s=raw as {offsets?:{from:number;to:number};text?:string};if(!s||!s.offsets||![s.offsets.from,s.offsets.to].every(Number.isFinite))throw new Error('La transcripción no contiene tiempos válidos.');
+  const s=raw as {offsets?:{from:number;to:number};text?:string;tokens?:unknown[]};if(!s||!s.offsets||![s.offsets.from,s.offsets.to].every(Number.isFinite))throw new Error('La transcripción no contiene tiempos válidos.');
   const start=Math.max(offset+s.offsets.from/1000,previous),end=Math.min(duration,offset+s.offsets.to/1000),text=captionText(s.text);
-  if(text&&end>start&&!/^\[[^\]]*\]$/.test(text))return {id:`c${Math.round(start*1000)}-${index}`,start,end,text};
+  const words=tokenWords(s.tokens,offset,end).map(w=>({...w,start:Math.max(start,w.start),end:Math.max(start,w.end)}));
+  if(text&&end>start&&!/^\[[^\]]*\]$/.test(text)){const timed=words.length&&words.map(w=>w.text).join(' ')===text;return {id:`c${Math.round(start*1000)}-${index}`,start:timed?Math.max(start,words[0].start):start,end,text,...(timed?{words}:{})};}
 }
 export function whisperCues(input:unknown,offset:number,duration:number):CaptionCue[] {
   const list=(input as {transcription?:unknown[]})?.transcription;if(!Array.isArray(list))throw new Error('El motor no devolvió una transcripción válida.');

@@ -51,7 +51,11 @@ export class CaptionJobs {
     const wav=path.join(workspace,'voice.wav'),output=path.join(workspace,'text');progress('transcribing','Generando subtítulos…',offset/duration*100);
     await this.ffmpeg(['-hide_banner','-loglevel','error','-y','-ss',String(offset),'-i',input,'-t',String(length),'-vn','-ar','16000','-ac','1','-c:a','pcm_s16le',wav],signal);
     const silence=await this.ffmpeg(['-hide_banner','-i',wav,'-af','volumedetect','-vn','-f','null','-'],signal),level=Number(/max_volume:\s*(-?[\d.]+)/.exec(silence)?.[1]??'-100');if(level<-65)return [];
-    await this.runtime.run(this.engine,['-m',models.model,'-vm',models.vad,'--vad','-f',wav,'-l','es','-t','2','-p','1','-ng','-oj','-of',output,'-pp','-ml','78','-sow','-sns'],signal,p=>progress('transcribing','Generando subtítulos…',(offset+length*p/100)/duration*100));
+    // Keep the original waveform clock: the CLI's VAD JSON token clock omits silences.
+    const detection=await this.runtime.run(path.join(path.dirname(this.engine),'whisper-vad-speech-segments.exe'),['-vm',models.vad,'-f',wav,'-t','2'],signal);
+    if(/Final speech segments after filtering:\s*0\b/.test(detection))return [];
+    if(!/VAD segment \d+:/.test(detection))throw new Error('No se pudo comprobar la voz. Reintenta los subtítulos.');
+    await this.runtime.run(this.engine,['-m',models.model,'-f',wav,'-l','es','-t','2','-p','1','-ng','-nfa','-dtw','small','-ojf','-of',output,'-pp','-ml','78','-sow','-sns'],signal,p=>progress('transcribing','Generando subtítulos…',(offset+length*p/100)/duration*100));
     return whisperCues(JSON.parse(await fs.readFile(output+'.json','utf8')),offset,Math.min(duration,offset+length));
   }
   private async generate(job:CaptionJob,initial:CaptionState){

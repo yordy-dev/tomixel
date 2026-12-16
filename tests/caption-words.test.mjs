@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {createRequire} from 'node:module';
+await build({entryPoints:['shared/caption-words.ts'],bundle:true,platform:'node',format:'cjs',outfile:'test-results/words.cjs'});
+const {captionWords,tokenWords,retimeCaption,progressivePages}=createRequire(import.meta.url)('../test-results/words.cjs');
+const cue={id:'c1',start:1,end:5,text:'Hola, mundo. Otra frase.',words:[{text:'Hola,',start:1,end:1.5},{text:'mundo.',start:2,end:2.5},{text:'Otra',start:3,end:3.5},{text:'frase.',start:4,end:5}]};
+test('Words appear only at their spoken timestamp and keep punctuation',()=>{const frames=progressivePages(cue,[[cue.text]]);assert.equal(frames.find(f=>1.2>=f.start&&1.2<f.end).lines.join(' '),'Hola,');assert.equal(frames.find(f=>2.2>=f.start&&2.2<f.end).lines.join(' '),'Hola, mundo.');assert.equal(frames.at(-1).lines.join(' '),cue.text);});
+test('Native tokens join syllables and punctuation into complete words',()=>{assert.deepEqual(tokenWords([{text:' Hola',offsets:{from:100,to:200}},{text:',',offsets:{from:200,to:210}},{text:' mun',offsets:{from:300,to:400}},{text:'do.',offsets:{from:400,to:500}},{text:'[_TT_1]',offsets:{from:500,to:500}}],1,2),[{text:'Hola,',start:1.1,end:1.21},{text:'mundo.',start:1.3,end:1.5}]);});
+test('Editing part of a sentence preserves untouched word timing and legacy takes',()=>{const next=retimeCaption(cue,'Hola, planeta azul. Otra frase.');assert.equal(next.words[0].start,1);assert.equal(next.words.at(-1).start,4);assert.equal(next.words.at(-2).start,3);assert.equal(next.words.map(w=>w.text).join(' '),next.text);assert.equal(captionWords({...cue,words:undefined}).length,4);});
+test('Pagination reveals no future words and keeps the complete line layout stable',()=>{const frames=progressivePages(cue,[['Hola, mundo.'],['Otra frase.']]);assert.equal(frames[0].fullLines[0],'Hola, mundo.');assert.equal(frames[0].lines[0],'Hola,');assert.equal(frames[2].start,3);assert.equal(frames[2].lines[0],'Otra');assert.equal(frames[1].end,3);});
+test('Editing punctuation preserves timing and complete rewrites remain within the original interval',()=>{const punctuation=retimeCaption(cue,'Hola; mundo. Otra frase.');assert.equal(punctuation.words[1].start,2);const rewritten=retimeCaption(cue,'Esta es otra explicación, más clara.');assert.equal(rewritten.words[0].start,1);assert.equal(rewritten.words.at(-1).end,5);assert.ok(rewritten.words.every((w,i)=>w.end>=w.start&&(!i||w.start>=rewritten.words[i-1].end)));});

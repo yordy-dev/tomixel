@@ -34,8 +34,17 @@ try{
  await page.getByRole('button',{name:'Descargar MP4',exact:true}).click();await page.getByRole('dialog',{name:'Los subtítulos aún no están listos'}).waitFor();await page.getByRole('button',{name:'Seguir esperando',exact:true}).click();
  let recognized;for(let attempt=0;attempt<600;attempt++){recognized=await page.evaluate(id=>window.desktop.captions(id),id);if(['ready','empty','error'].includes(recognized.phase))break;await page.waitForTimeout(300);}results.events=await page.evaluate(()=>window.captionEvents);console.log('ASR_STATE',JSON.stringify({state:recognized,events:results.events}));
  assert.equal(recognized.phase,'ready',JSON.stringify(recognized));assert.equal(recognized.source,'microphone');assert.ok(recognized.document.cues.length);assert.ok(recognized.document.cues[0].start>=1.5,'Initial silence retains original timestamps');assert.match(recognized.document.cues.map(c=>c.text).join(' '),/funci[oó]n/i);results.recognized=recognized.document;
- await page.getByRole('button',{name:'Subtítulos',exact:true}).click();await page.getByRole('button',{name:'Editar texto',exact:true}).click();
- const first=page.getByRole('textbox',{name:'Subtítulo 1',exact:true}),corrected='Bienvenidos a Tomixel. Aquí explicamos una función y su gráfica.';await first.fill(corrected);await first.blur();
+ await page.getByRole('button',{name:'Subtítulos',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Editar texto',exact:true}).count(),0);
+ const original=recognized.document.cues[0],word=original.words[2];assert.ok(word,'Native word timestamps must exist');
+ await page.locator('.final-video').evaluate((v,t)=>{v.pause();v.currentTime=t;},word.start+.01);await page.waitForTimeout(400);
+ await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();
+ const first=page.getByRole('textbox',{name:'Texto del subtítulo en el video',exact:true}),prefix=original.words.slice(0,3).map(w=>w.text).join(' ');
+ assert.equal(await first.inputValue(),prefix);await first.fill('Saludos a Tomixel.');await first.press('Enter');
+ let partial;for(let i=0;i<100;i++){partial=(await page.evaluate(id=>window.desktop.captions(id),id)).document;if(partial.cues[0].text.startsWith('Saludos a Tomixel.'))break;await page.waitForTimeout(100);}
+ assert.equal(partial.cues[0].text,'Saludos a Tomixel. '+original.words.slice(3).map(w=>w.text).join(' '));assert.equal(await page.locator('.final-video').evaluate(v=>v.paused),true);
+ await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();await first.fill('Cambio cancelado');await first.press('Escape');assert.equal((await page.evaluate(id=>window.desktop.captions(id),id)).document.cues[0].text,partial.cues[0].text);
+ await page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}).click();await page.getByRole('button',{name:'Frase completa',exact:true}).click();
+ const corrected='Bienvenidos a Tomixel. Aquí explicamos una función y su gráfica.';await first.fill(corrected);await first.press('Enter');
  for(let i=0;i<100;i++){if((await page.evaluate(id=>window.desktop.captions(id),id)).document?.cues[0].text===corrected)break;await page.waitForTimeout(100);}
  let state=await page.evaluate(id=>window.desktop.captions(id),id);assert.ok(state.document.revision>=2);
  async function ink(time){
@@ -48,7 +57,7 @@ try{
  const silence=await ink(.5),speaking=await ink(state.document.cues[0].start+.4);assert.ok(silence.count<10,JSON.stringify(silence));assert.ok(speaking.count>100,JSON.stringify(speaking));results.preview={silence,speaking};
  // Hide/re-enable reuses edited text and preserves the stored title and geometry.
  await page.getByRole('switch',{name:'Mostrar subtítulos'}).click();assert.equal(await page.getByRole('switch',{name:'Mostrar subtítulos'}).getAttribute('aria-checked'),'false');const titleInk=await ink(.5);assert.ok(titleInk.count>100,'The saved title reappears when captions are hidden');await page.getByRole('switch',{name:'Mostrar subtítulos'}).click();
- await page.waitForTimeout(350);state=await page.evaluate(id=>window.desktop.captions(id),id);assert.equal(state.document.cues[0].text,corrected);assert.equal(state.document.revision,recognized.document.revision+1);
+ await page.waitForTimeout(350);state=await page.evaluate(id=>window.desktop.captions(id),id);assert.equal(state.document.cues[0].text,corrected);assert.equal(state.document.revision,recognized.document.revision+2);
  await page.getByRole('button',{name:'Cámara',exact:true}).click();await page.getByRole('button',{name:'A la derecha',exact:true}).click();await page.getByRole('button',{name:'Fondo',exact:true}).click();await page.getByRole('button',{name:'Fondo Grafito',exact:true}).click();
  for(let i=0;i<100;i++){const f=(await page.evaluate(()=>window.desktop.library()))[0].format;if(f.horizontal.position.endsWith('right')&&f.horizontal.background.preset==='grafito')break;await page.waitForTimeout(100);}
  await page.evaluate(async id=>{window.currentCaptionFormat=(await window.desktop.library()).find(r=>r.id===id).format;},id);

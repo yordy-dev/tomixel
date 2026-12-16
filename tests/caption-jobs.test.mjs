@@ -12,7 +12,7 @@ async function fixture(){const root=await fs.mkdtemp(path.join(os.tmpdir(),'tomi
 function runtime(options={}){
  const counter={runs:0,active:0,peak:0,downloads:0};
  const api={models:async(_folder,signal,progress)=>{counter.downloads++;await delay(15);signal.throwIfAborted();progress(100);if(options.downloadError)throw new Error('Descarga de prueba interrumpida');return {model:'model',vad:'vad'};},run:async(exe,args,signal)=>{
-  signal.throwIfAborted();if(args.includes('-map'))return options.noAudio?'no audio':'Audio: opus';if(args.includes('volumedetect'))return `max_volume: ${options.silent?-91:-18} dB`;if(exe!=='test-engine')return '';
+  signal.throwIfAborted();if(args.includes('-map'))return options.noAudio?'no audio':'Audio: opus';if(args.includes('volumedetect'))return `max_volume: ${options.silent?-91:-18} dB`;if(exe.endsWith('whisper-vad-speech-segments.exe'))return 'VAD segment 0: start = 1.00, end = 3.00';if(exe!=='test-engine')return '';
   counter.runs++;counter.active++;counter.peak=Math.max(counter.peak,counter.active);
   try{await delay(options.wait||80);signal.throwIfAborted();await fs.writeFile(args[args.indexOf('-of')+1]+'.json',JSON.stringify({transcription:[{offsets:{from:1000,to:3000},text:' Una prueba de voz.'}]}));return '';}
   finally{counter.active--;}
