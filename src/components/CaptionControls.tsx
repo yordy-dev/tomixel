@@ -2,7 +2,7 @@ import {CaptionStyles} from './CaptionStyles';
 import type {CaptionStyle} from '../../shared/caption-style';
 import {useEffect,useRef} from 'react';
 import type {CaptionDocument,CaptionState} from '../../shared/captions';
-interface Props {style:CaptionStyle;changeStyle:(style:CaptionStyle)=>void;active:boolean;toggle:()=>void;state:CaptionState;document:CaptionDocument|null;saving:boolean;saveError:string;edit:(id:string,text:string)=>void;remove:(id:string)=>void;flush:()=>Promise<unknown>;retry:()=>Promise<void>;seek:(time:number)=>void}
+interface Props {moved?:boolean;resetPosition?:()=>void;style:CaptionStyle;changeStyle:(style:CaptionStyle)=>void;active:boolean;toggle:()=>void;state:CaptionState;document:CaptionDocument|null;saving:boolean;saveError:string;edit:(id:string,text:string)=>void;remove:(id:string)=>void;flush:()=>Promise<unknown>;retry:()=>Promise<void>;seek:(time:number)=>void}
 export const captionSummary=(state:CaptionState,active:boolean)=>!active?'Ocultos':({idle:'Automáticos',downloading:'Descargando…',transcribing:'Generando…',ready:'Listos',empty:'Sin voz',error:'Reintentar',paused:'En pausa'}[state.phase]);
 export function CaptionControls(p:Props){
   const working=['downloading','transcribing'].includes(p.state.phase)||p.state.phase==='idle'&&!p.document;
@@ -12,6 +12,7 @@ export function CaptionControls(p:Props){
       {p.state.source==='mixed'&&<p className="caption-note">Esta toma usa el audio del video: puede incluir voces del sistema.</p>}
       {((!p.document&&['error','paused'].includes(p.state.phase))||p.state.phase==='empty')&&<button className="secondary" onClick={()=>void p.retry()}>Reintentar</button>}
       <CaptionStyles value={p.style} change={p.changeStyle}/>
+      {p.moved&&<button className="text-button" onClick={p.resetPosition}>Restablecer ubicación</button>}
       {!!p.document?.cues.length&&<button className="text-button caption-recognize" disabled={working} title="Reemplazar los subtítulos de esta toma con un nuevo reconocimiento" onClick={()=>void p.retry()}>Volver a reconocer</button>}
       {p.saving&&<small role="status">Guardando cambios…</small>}{p.saveError&&<div role="alert"><p>{p.saveError}</p><button className="secondary" onClick={()=>void p.flush().catch(()=>{})}>Guardar de nuevo</button></div>}
     </>}

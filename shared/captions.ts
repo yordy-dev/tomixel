@@ -1,4 +1,6 @@
-import {presetBackground} from './presentation';
+import {presetBackground,outputRatios} from './presentation';
+import {supportsCaptions} from './caption-placement';
+export {supportsCaptions,withCaptionPosition} from './caption-placement';
 import type {EditorFormat} from './reframe';
 import {tokenWords,type CaptionWord} from './caption-words';
 import {normalizeCaptionStyle} from './caption-style';
@@ -11,7 +13,7 @@ export interface CaptionLines {id:string;pages:string[][];widths?:number[][];wor
 export interface CaptionPlan {revision:number;entries:CaptionLines[]}
 export const captionFont='Noto Sans';
 export const isPresentation=(format:EditorFormat)=>format.output==='horizontal'&&format.horizontal?.design==='presentacion';
-export const captionsEnabled=(format:EditorFormat)=>isPresentation(format)&&format.captionsEnabled!==false;
+export const captionsEnabled=(format:EditorFormat)=>supportsCaptions(format)&&format.captionsEnabled!==false;
 export function captionText(input:unknown) {
   if(typeof input!=='string'||input.length>1000||/[\x00-\x08\x0b-\x1f]/.test(input))throw new Error('El texto del subtítulo no es válido.');
   return input.replace(/\s+/g,' ').trim();
@@ -43,9 +45,12 @@ export function whisperCues(input:unknown,offset:number,duration:number):Caption
   const result:CaptionCue[]=[];for(const raw of list){const cue=whisperSegment(raw,offset,duration,result.at(-1)?.end??0,result.length);if(cue)result.push(cue);}return result;
 }
 export function captionZone(format:EditorFormat,width:number) {
-  const height=width*9/16,left=!format.horizontal?.position.endsWith('right');
-  const size=captionAppearance(format).size;
-  return {x:width*(left?.26:.12),y:height*.815,width:width*.62,height:height*.16,fontSize:width*size/1920,lineHeight:width*56/1920*size/44};
+  const output=supportsCaptions(format)?format.output:'horizontal',ratio=outputRatios[output],frameHeight=width*ratio[1]/ratio[0];
+  const scale=width/(output==='horizontal'?1920:1080),size=captionAppearance(format).size,fontSize=scale*size,lineHeight=scale*56*size/44;
+  const presentation=isPresentation(format),zoneWidth=width*(presentation?.62:output==='horizontal'?.82:.88),height=presentation?frameHeight*.16:lineHeight*2;
+  const x=presentation?width*(!format.horizontal?.position.endsWith('right')?.26:.12):(width-zoneWidth)/2,y=presentation?frameHeight*.815:frameHeight*.80-height/2;
+  const position=format.captionPositions?.[output],padding=16*scale;
+  return {x:position?Math.max(padding,Math.min(width-zoneWidth-padding,position.x*width-zoneWidth/2)):x,y:position?Math.max(padding,Math.min(frameHeight-height-padding,position.y*frameHeight-height/2)):y,width:zoneWidth,height,fontSize,lineHeight,scale,frameHeight};
 }
 export function wrapCaption(text:string,measure:(text:string)=>number,width:number):string[][] {
   const lines:string[]=[];let line='';
@@ -81,12 +86,15 @@ export function validateCaptionPlan(input:unknown,doc:CaptionDocument):CaptionPl
 }
 export function captionColor(format:EditorFormat){
   const style=captionAppearance(format);if(style.color!=='auto')return style.color;
+  if(!isPresentation(format)&&!style.background)return '#ffffff';
   const bg=format.horizontal?.background||presetBackground('aula'),luminance=bg.colors.reduce((sum,color)=>sum+parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722,0)/2;
   const ink=style.background?(parseInt(style.backgroundColor.slice(1,3),16)*.2126+parseInt(style.backgroundColor.slice(3,5),16)*.7152+parseInt(style.backgroundColor.slice(5,7),16)*.0722)*style.opacity+luminance*(1-style.opacity):luminance;return ink>145?'#202832':'#ffffff';
 }
 
 export function captionOutline(format:EditorFormat,width:number){
-  if(format.captionStyle)return captionAppearance(format).outline*width/1920;
+  const scale=width/(format.output==='horizontal'||format.output==='original'?1920:1080);
+  if(!isPresentation(format))return Math.max(captionAppearance(format).outline,captionAppearance(format).shadow?1:0)*scale;
+  if(format.captionStyle)return captionAppearance(format).outline*scale;
   const luminance=(color:string)=>parseInt(color.slice(1,3),16)*.2126+parseInt(color.slice(3,5),16)*.7152+parseInt(color.slice(5,7),16)*.0722;
   const colors=(format.horizontal?.background||presetBackground('aula')).colors;return Math.abs(luminance(colors[0])-luminance(colors[1]))>110?width*1.3/1920:0;
 }

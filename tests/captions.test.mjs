@@ -27,7 +27,7 @@ test('Caption pages never exceed two lines or the measured width, preserving all
 });
 test('Subtitle area mirrors beside the camera and scales independently from approved geometry',()=>{
  for(const width of [960,1920,3840]){const left=model.captionZone(format('bottom-left'),width),right=model.captionZone(format('bottom-right'),width);assert.equal(left.fontSize,width*44/1920);assert.ok(left.x>width*.22);assert.ok(right.x+right.width<width*.78);assert.equal(left.width,right.width);assert.ok(left.y+left.height<width*9/16);}
- assert.equal(model.captionsEnabled(format('bottom-left')),true);assert.equal(model.captionsEnabled({...format('bottom-left'),captionsEnabled:false}),false);assert.equal(model.captionsEnabled({...format('bottom-left'),output:'vertical'}),false);
+ assert.equal(model.captionsEnabled(format('bottom-left')),true);assert.equal(model.captionsEnabled({...format('bottom-left'),captionsEnabled:false}),false);assert.equal(model.captionsEnabled({...format('bottom-left'),output:'vertical'}),true);
 });
 test('ASS export uses validated original timing, two positioned lines and guards stale edits',()=>{
  const d=doc(),plan={revision:1,entries:d.cues.map(c=>({id:c.id,pages:[[c.text]]}))},ass=subtitleASS(format('bottom-left'),1920,d,plan);

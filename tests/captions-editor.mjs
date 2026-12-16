@@ -76,6 +76,6 @@ try{
  for(let y=Math.ceil(zone.y);y<zone.y+zone.height;y++)for(let x=Math.ceil(zone.x);x<zone.x+zone.width;x++){const at=(y*1920+x)*3;if(white?frame[at]>210&&frame[at+1]>210&&frame[at+2]>210:frame[at]<90&&frame[at+1]<90&&frame[at+2]<90)exportedInk++;}
  assert.ok(exportedInk>300,`Subtitles are burned into MP4: ${exportedInk}`);results.exports.push({file:destination,ink:exportedInk,cutDuration:7.9});
  const reopened=await page.evaluate(id=>window.desktop.captions(id),id);assert.equal(reopened.document.cues[0].text,corrected);
- await chooseOutput(page,'vertical');assert.equal(await page.getByRole('button',{name:'Subtítulos',exact:true}).count(),0);await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});await page.evaluate(id=>window.desktop.remove(id),id);assert.equal(await fs.stat(sidecar).then(()=>true,()=>false),false);
+ await chooseOutput(page,'vertical');assert.equal(await page.getByRole('button',{name:'Subtítulos',exact:true}).count(),1);await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1,checkboxChecked:false});});await page.evaluate(id=>window.desktop.remove(id),id);assert.equal(await fs.stat(sidecar).then(()=>true,()=>false),false);
  assert.deepEqual(errors,[]);results.passed=true;await fs.writeFile(path.join(output,'results.json'),JSON.stringify(results,null,2));console.log('PASS real Spanish ASR, automatic captions, edit/cache, safe area, cuts, MP4 and deletion:',output);
 }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

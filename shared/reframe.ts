@@ -1,5 +1,6 @@
 import {cameraBubbleAtHeight,normalizeCameraBubble,type RecordedCameraBubble} from './camera-size';
 import {normalizeCaptionStyle,type CaptionStyle} from './caption-style';
+import {normalizeCaptionPositions,type CaptionPositions} from './caption-placement';
 import { normalizeBackground, normalizeHorizontal, normalizePosition, presetBackground, presentationLayout, type Background, type CameraPosition, type HorizontalLayout, type PresentationOutput, type PresentationSpec } from './presentation';
 export type FrameMode = 'fixed' | 'follow' | 'fit';
 export interface Point { x: number; y: number }
@@ -7,7 +8,7 @@ export interface CursorSample extends Point { time: number }
 export interface FrameRange { id: string; start: number; end: number; mode: FrameMode; center: Point }
 export interface FramingProfile { base: FrameMode; ranges: FrameRange[] }
 export interface CompactFormat extends FramingProfile { composition:'split'|'bubble'; position:CameraPosition; background:Background; preserveDetail?:boolean }
-export interface EditorFormat extends FramingProfile { captionStyle?:CaptionStyle; captionsEnabled?:boolean; output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
+export interface EditorFormat extends FramingProfile { captionStyle?:CaptionStyle; captionPositions?:CaptionPositions; captionsEnabled?:boolean; output: PresentationOutput; cameraShare: 30 | 40 | 50; horizontal?:HorizontalLayout; portrait?:CompactFormat; square?:CompactFormat; verticalBackground?:Background; verticalPreserveDetail?:boolean }
 export interface ReframeSources {
   version: 1; duration: number; cameraBubble?:RecordedCameraBubble; screen: { width: number; height: number }; camera: { width: number; height: number };
   crop: { x: number; y: number; width: number; height: number }; mirror: boolean; cursor: CursorSample[]; fps?: number; container?: 'webm' | 'mp4';
@@ -43,6 +44,7 @@ export function normalizeFormat(input: unknown, duration: number): EditorFormat 
   if(value.verticalPreserveDetail!==undefined){validateDetail(value.verticalPreserveDetail);result.verticalPreserveDetail=value.verticalPreserveDetail;}
   if(value.captionsEnabled!==undefined){if(typeof value.captionsEnabled!=='boolean')throw new Error('El ajuste de subtítulos no es válido.');result.captionsEnabled=value.captionsEnabled;}
   if(value.captionStyle!==undefined)result.captionStyle=normalizeCaptionStyle(value.captionStyle);
+  if(value.captionPositions!==undefined)result.captionPositions=normalizeCaptionPositions(value.captionPositions);
   return result;
 }
 export function compactFormat(edit:EditorFormat,output:'portrait'|'square'):CompactFormat { return edit[output]||{base:'fit',ranges:[],composition:'split',position:'bottom-left',background:presetBackground(output==='portrait'?'tiza':'plata')}; }
