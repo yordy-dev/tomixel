@@ -1,5 +1,5 @@
 import {CaptionJobs} from './caption-jobs';
-import { app, dialog, globalShortcut, Menu, session, protocol, powerSaveBlocker, Tray } from 'electron';
+import { app, dialog, globalShortcut, Menu, Notification, session, protocol, powerSaveBlocker, Tray } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
@@ -12,6 +12,8 @@ import { clickMonitor } from './cursor';
 import { clearEditorCache, editorProxyPath } from './editor-proxy';
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'lr-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }]);
+if (process.platform === 'win32') app.setAppUserModelId('local.recorder.desktop');
+const tomixelLogo = path.join(__dirname, '../dist/icon.png');
 // Automated packaged checks use an isolated profile. Production launches do
 // not set this variable, so their normal Windows profile remains unchanged.
 if (process.env.LOCAL_RECORDER_TEST_DIR) app.setPath('userData', path.resolve(process.env.LOCAL_RECORDER_TEST_DIR));
@@ -94,6 +96,28 @@ function showMain() {
   windows.camera?.showInactive();
   windows.main.focus();
 }
+function showTrayNotice(title: string, body: string) {
+  if (process.platform === 'win32') tray?.displayBalloon({ title, content: body, icon: tomixelLogo, iconType: 'custom', noSound: true, respectQuietTime: true });
+}
+
+let lastNotice: { body: string; time: number } | undefined;
+export function notifyTomixel(body: unknown) {
+  if (typeof body !== 'string' || !body.trim()) return;
+  const message = body.trim().slice(0, 420);
+  const time = Date.now();
+  if (lastNotice?.body === message && time - lastNotice.time < 1500) return;
+  lastNotice = { body: message, time };
+
+  // Local Windows builds use the tray because they may lack an installed Start-menu shortcut.
+  if (!Notification.isSupported() || (process.platform === 'win32' && !app.isPackaged)) {
+    showTrayNotice('Tomixel', message);
+    return;
+  }
+  const notification = new Notification({ title: 'Tomixel', body: message, icon: tomixelLogo, silent: true });
+  notification.once('click', showMain);
+  notification.once('failed', () => showTrayNotice('Tomixel', message));
+  notification.show();
+}
 function showPage(page: string) { showMain(); windows.main.webContents.send('navigate', page); }
 
 async function requestExit() {
@@ -108,7 +132,7 @@ async function requestExit() {
 }
 
 function createTray() {
-  tray = new Tray(path.join(__dirname, '../dist/icon.png'));
+  tray = new Tray(tomixelLogo);
   tray.setToolTip('Tomixel');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Abrir Tomixel', click: showMain },
@@ -167,7 +191,7 @@ else {
       windows.hideMain();
       if (!recordingActive()) windows.camera?.hide();
       if (preferences.settings.onboardingVersion === 1 && tray) {
-        tray.displayBalloon({ title: 'Tomixel sigue activo', content: 'Haz clic para abrirlo o clic derecho para consultar Ayuda y salir por completo.', iconType: 'info', noSound: true, respectQuietTime: true });
+        showTrayNotice('Tomixel sigue activo', 'Haz clic para abrirlo o clic derecho para consultar Ayuda y salir por completo.');
         preferences.settings.onboardingVersion = 2; void preferences.persist();
       }
     });

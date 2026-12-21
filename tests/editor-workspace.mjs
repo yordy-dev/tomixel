@@ -10,7 +10,7 @@ const fixture=(await fs.readdir('test-results')).filter(p=>p.startsWith('vertica
 for(const name of ['screen','camera'])await fs.copyFile(path.join('test-results',fixture,`${name}.webm`),path.join(root,'.sources',id,`${name}.webm`));
 await fs.copyFile(path.join('test-results',fixture,'main.webm'),path.join(root,'recordings',`${id}.webm`));
 await fs.writeFile(path.join(root,'.sources',id,'sources.json'),JSON.stringify({version:1,duration:6,screen:{width:960,height:540},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,fps:30,cursor:[{time:0,x:0,y:.5},{time:6,x:1,y:.5}]}));
-await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'Prueba del editor',filename:`${id}.webm`,duration:6,size:100000,saved:true,hasSources:true,cuts:[{start:.25,end:.5}],createdAt:new Date().toISOString()}]));
+await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'Prueba del editor',filename:`${id}.webm`,duration:6,size:100000,saved:true,hasSources:true,format:{output:'original',cameraShare:30,base:'fit',ranges:[],captionsEnabled:false},cuts:[{start:.25,end:.5}],createdAt:new Date().toISOString()}]));
 await fs.writeFile(path.join(profile,'settings.json'),JSON.stringify({schemaVersion:12,settings:{cameraEnabled:false,micEnabled:false,onboardingVersion:5,shortcuts:Object.fromEntries(['record','pause','mic','zoom150','zoom200','cameraSmall','cameraMedium','cameraFullscreen','cameraImage'].map(k=>[k,'']))}}));
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;
 const app=await electron.launch({args:['.'],env,chromiumSandbox:true}),results=[],errors=[];
@@ -40,6 +40,20 @@ try{
  }
  assert.deepEqual((await page.evaluate(()=>window.desktop.library()))[0].cuts,[{start:.25,end:.5}]);
  results.push('Panel lateral sin superposición; reproducción, DOM del video y limpieza de los cuatro formatos conservados');
+ const zoomGeometry=[],normalWidth=await page.evaluate(()=>innerWidth);
+ for(const zoom of [1,1.25,1.5]){
+  await app.evaluate(({BrowserWindow},value)=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')).webContents.setZoomFactor(value),zoom);
+  await page.waitForFunction(width=>Math.abs(innerWidth-width)<=1,normalWidth/zoom);
+  await page.waitForTimeout(250);
+  const geometry=await page.evaluate(()=>({player:document.querySelector('.editor-player').clientHeight,inspector:document.querySelector('.format-popover').clientHeight}));
+  assert.ok(geometry.player>=250&&geometry.inspector>=200,JSON.stringify({zoom,geometry}));
+  await page.locator('.visual-timeline').scrollIntoViewIfNeeded();
+  assert.ok(await page.locator('.visual-timeline').evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.visual-timeline')===el;}));
+  zoomGeometry.push({zoom,...geometry});
+ }
+ await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html')).webContents.setZoomFactor(1));
+ await page.locator('.preview-content').evaluate(el=>{el.scrollTop=0;});
+ results.push('Video, inspector y línea de tiempo accesibles a 100 %, 125 % y 150 %');
  for(const width of [736,360]){
   await app.evaluate(({BrowserWindow},width)=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('index.html'));w.setMinimumSize(320,400);w.setSize(width,820);},width);await page.waitForFunction(width=>innerWidth===width,width);await page.waitForTimeout(300);b=await boxes();
   assert.ok(b.panel.top>=b.video.bottom-1,JSON.stringify(b));assert.ok(b.panel.left>=0&&b.panel.right<=width+1,JSON.stringify(b));
@@ -60,5 +74,5 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'});await player.hover();
  const accessible=await page.locator('.player-overlay').first().evaluate(el=>({duration:getComputedStyle(el).transitionDuration,transform:getComputedStyle(el).transform}));
  assert.ok(accessible.duration.includes('0.12s'),JSON.stringify(accessible));assert.equal(accessible.transform,'none');results.push('Movimiento reducido conserva un desvanecido breve sin desplazamiento');
- assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,results,entrance,exit},null,2));console.log('PASS editor workspace:',output);
+ assert.deepEqual(errors,[]);await fs.writeFile(path.join(output,'results.json'),JSON.stringify({passed:true,results,zoomGeometry,entrance,exit},null,2));console.log('PASS editor workspace:',output);
 }finally{await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}

@@ -16,9 +16,23 @@ assert.equal(fixture.status, 0, fixture.stderr);
 await fs.writeFile(path.join(profile, 'videos', 'recordings.json'), JSON.stringify([{ id, title: 'Vista de prueba', filename, saved: false, createdAt: new Date().toISOString(), duration: 20, size: (await fs.stat(source)).size, cuts: [] }]));
 const env = { ...process.env, LOCAL_RECORDER_TEST_DIR: profile, LOCAL_RECORDER_PACKAGED_TEST: '1' }; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: ['.'], env, chromiumSandbox: true });
+const checkActionContrast = button => button.evaluate(element => {
+  const css = getComputedStyle(element);
+  function luminance(color) {
+    return color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => {
+      const channel = value / 255;
+      return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+    }).reduce((light, value, index) => light + value * [.2126, .7152, .0722][index], 0);
+  }
+  const levels = [luminance(css.color), luminance(css.backgroundColor)];
+  return (Math.max(...levels) + .05) / (Math.min(...levels) + .05);
+});
 try {
   const page = await app.firstWindow(); page.setDefaultTimeout(30000);
   const errors = []; page.on('pageerror', error => errors.push(error.message));
+  const record = page.getByRole('button', { name: 'Iniciar grabación', exact: true });
+  await record.waitFor();
+  assert.ok(await checkActionContrast(record) >= 4.5, 'Iniciar grabación debe tener contraste de al menos 4,5:1.');
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).click();
   await page.getByRole('button', { name: 'Reproducir Vista de prueba', exact: true }).click();
   await page.waitForFunction(() => document.querySelector('.final-video')?.readyState >= 2);
@@ -154,9 +168,44 @@ try {
   await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('button', { name: 'Abrir ubicación', exact: true }).isVisible(), false);
   const target = path.join(output, 'exportado.mp4');
-  await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, target);
-  await page.getByRole('button', { name: 'Descargar MP4', exact: true }).click();
+  const exportButton = page.getByRole('button', { name: 'Descargar MP4', exact: true });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    assert.ok(await checkActionContrast(exportButton) >= 4.5, `El botón de exportación necesita contraste en ${theme}.`);
+  }
+  await page.emulateMedia({ forcedColors: 'active' });
+  await exportButton.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  assert.ok(await exportButton.evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'));
+  await page.emulateMedia({ forcedColors: null });
+  const editorGeometry = () => page.evaluate(() => ['.editor-player', '.format-panel', '.visual-timeline'].map(selector => {
+    const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect();
+    return [x, y, width, height];
+  }));
+  const beforeExport = await editorGeometry();
+  async function startExport(canceled) {
+    await app.evaluate(({ dialog }) => { dialog.showSaveDialog = () => new Promise(resolve => { globalThis.finishExportDialog = resolve; }); });
+    await exportButton.click();
+    await page.getByRole('button', { name: 'Cancelar exportación', exact: true }).waitFor();
+    assert.deepEqual(await editorGeometry(), beforeExport, 'Exportar no debe mover el video, el panel ni la línea de tiempo.');
+    await app.evaluate(async (_, result) => {
+      const deadline = Date.now() + 5000;
+      while (!globalThis.finishExportDialog && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
+      if (!globalThis.finishExportDialog) throw new Error('No se abrió el diálogo de exportación.');
+      globalThis.finishExportDialog(result);
+      globalThis.finishExportDialog = null;
+    }, { canceled, filePath: target });
+  }
+  await startExport(true);
+  await page.getByText('Exportación cancelada.', { exact: true }).waitFor();
+  assert.deepEqual(await editorGeometry(), beforeExport);
+  await startExport(false);
   await page.getByText(/MP4 exportado:/).waitFor();
+  assert.deepEqual(await editorGeometry(), beforeExport, 'El resultado del MP4 tampoco debe mover el editor.');
+  await app.evaluate(({ shell }) => { shell.showItemInFolder = file => { globalThis.revealedFile = file; }; });
+  await page.getByRole('button', { name: 'Mostrar archivo', exact: true }).click();
+  for (let attempt = 0; attempt < 20 && !await app.evaluate(() => globalThis.revealedFile); attempt++) await page.waitForTimeout(25);
+  assert.equal(await app.evaluate(() => globalThis.revealedFile), target);
   assert.ok((await fs.stat(target)).size > 0);
   assert.deepEqual((await page.evaluate(() => window.desktop.library())).find(r => r.id === id).cuts, []);
   assert.deepEqual(errors, []);

@@ -3,6 +3,7 @@ import { Undo2, X } from 'lucide-react';
 import { activeFraming,withFraming,frameNames, frameSegments, type FrameRange } from '../../shared/reframe';
 import { FramingSelection, type FrameSelection, type FramingContext } from '../services/framing-selection';
 import { ModeChoices } from './FormatEditor';
+import { useFrameUpdate } from './useFrameUpdate';
 
 const clock = (t: number) => `${String(Math.floor(t/60)).padStart(2,'0')}:${(t%60).toFixed(2).padStart(5,'0')}`;
 function FramePart({ part,index,total,disabled,choose }: {part: FrameRange;index:number;total:number;disabled:boolean;choose:()=>void}) {
@@ -29,10 +30,11 @@ function SelectionMenu({selection,props,controller}:{selection:FrameSelection;pr
 export function FramingTimeline(props: FramingContext & {undo:()=>void;canUndo:boolean;videoSelected:boolean}) {
   const latest=useRef<FramingContext>(props);latest.current=props;
   const [selection,select]=useState<FrameSelection|null>(null),[controller]=useState(()=>new FramingSelection(()=>latest.current,select));
+  const motion = useFrameUpdate<number>(x => controller.move(x));
   const parts=useMemo(()=>frameSegments(props.value,props.total),[props.value,props.total]);
   useEffect(()=>{if(props.videoSelected)controller.clear();},[props.videoSelected,controller]);
   return <div className="framing-editor" aria-label="Encuadre por tramos"><div className="framing-heading"><span>Encuadre <small>Arrastra para elegir un tramo</small></span><button className="text-button" disabled={!props.canUndo||props.disabled} onClick={()=>{props.undo();controller.clear();}}><Undo2 size={14}/>Deshacer encuadre</button></div>
-    <div className="framing-lane" onPointerDown={e=>controller.down(e)} onPointerMove={e=>controller.move(e)} onPointerUp={e=>controller.end(e)} onPointerCancel={e=>controller.end(e)}>
+    <div className="framing-lane" onPointerDown={e=>controller.down(e)} onPointerMove={e=>{if(e.buttons&1)motion.schedule(e.clientX);}} onPointerUp={e=>{motion.flush();controller.end(e);}} onPointerCancel={e=>{motion.cancel();controller.end(e);}}>
       {parts.map((part,index)=><FramePart key={`${part.id}-${part.start}`} part={part} index={index} total={props.total} disabled={props.disabled} choose={()=>controller.choose(part)}/>)}
       {selection&&<Handles selection={selection} total={props.total} controller={controller}/>}<b className="playhead" style={{left:`${props.time/props.total*100}%`}}/>
     </div>{selection&&selection.end-selection.start>=props.frame*.9&&<SelectionMenu selection={selection} props={props} controller={controller}/>}</div>;

@@ -25,7 +25,36 @@ const target=process.env.TOMIXEL_EXECUTABLE?{executablePath:path.resolve(process
 
 try{
  const page=await app.firstWindow();page.setDefaultTimeout(30000);
- await page.getByRole('button',{name:'Biblioteca',exact:true}).click();await page.getByRole('button',{name:'Reproducir Prueba de subtítulos',exact:true}).click();
+ await page.getByRole('button',{name:'Iniciar grabación',exact:true}).waitFor();
+ await page.evaluate(()=>{
+  const devices=[{kind:'audioinput',deviceId:'mic-auditoria',label:'Micrófono de prueba'},{kind:'videoinput',deviceId:'cam-auditoria',label:'Cámara de prueba'}];
+  navigator.mediaDevices.enumerateDevices=async()=>devices;
+  navigator.mediaDevices.dispatchEvent(new Event('devicechange'));
+ });
+ const camera=page.getByRole('button',{name:'Seleccionar cámara',exact:true});
+ await camera.click();
+ await page.getByRole('button',{name:'Cámara de prueba',exact:true}).click();
+ await page.waitForFunction(async()=>(await window.desktop.config()).settings.cameraId==='cam-auditoria');
+ const mic=page.getByRole('button',{name:'Seleccionar micrófono',exact:true});
+ await mic.click();
+ await page.getByRole('button',{name:'Micrófono de prueba',exact:true}).click();
+ await page.waitForFunction(async()=>(await window.desktop.config()).settings.micId==='mic-auditoria');
+ assert.equal(await page.getByRole('meter').getAttribute('aria-valuetext'),'Apagado');
+ await page.getByRole('button',{name:'Biblioteca',exact:true}).click();
+ const recording=page.getByRole('button',{name:'Reproducir Prueba de subtítulos',exact:true});
+ await recording.waitFor();
+ const search=page.getByRole('textbox',{name:'Buscar grabaciones',exact:true});
+ await search.fill('  SUBTITULOS  prueba ');
+ assert.equal(await recording.isVisible(),true);
+ await search.fill('ninguna coincidencia');
+ await page.getByRole('heading',{name:'Sin resultados',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Limpiar búsqueda',exact:true}).click();
+ assert.equal(await search.inputValue(),'');
+ assert.equal(await search.evaluate(el=>el===document.activeElement),true);
+ await search.fill('otra búsqueda');
+ await search.press('Escape');
+ assert.equal(await search.inputValue(),'');
+ await recording.click();
  await page.waitForFunction(()=>document.querySelector('.vertical-preview-canvas')?.dataset.ready==='true');
  const saved=async()=>(JSON.parse(await fs.readFile(path.join(root,'recordings.json'),'utf8')))[0].format;
  const position={};
@@ -37,7 +66,19 @@ try{
   const before=await saved(),hit=page.getByRole('button',{name:'Editar subtítulo en el video',exact:true}),box=await hit.boundingBox(),canvas=await page.locator('.vertical-preview-canvas').boundingBox();assert.ok(box&&canvas);
   await page.mouse.move(box.x+box.width/2,box.y+Math.min(5,box.height/4));await page.mouse.down();await page.mouse.move(canvas.x+canvas.width*.48,canvas.y+canvas.height*.47,{steps:12});await page.mouse.up();await page.waitForTimeout(400);
   assert.equal(await page.getByRole('textbox',{name:'Texto del subtítulo en el video'}).count(),0,'Dragging must not open editing');
-  const after=await saved();position[format]=after.captionPositions[format];assert.ok(position[format].y<.65&&position[format].y>.3);assert.notDeepEqual(after.captionPositions,before.captionPositions);assert.equal(await page.locator('.final-video').evaluate(v=>v.paused),true);
+  const after=await saved(),dragPosition=after.captionPositions[format];assert.ok(dragPosition.y<.65&&dragPosition.y>.3);assert.notDeepEqual(after.captionPositions,before.captionPositions);assert.equal(await page.locator('.final-video').evaluate(v=>v.paused),true);
+  const horizontal=page.getByRole('slider',{name:'Ubicación horizontal del subtítulo'});
+  await horizontal.press('Home');
+  await horizontal.press('ArrowRight');
+  const vertical=page.getByRole('slider',{name:'Ubicación vertical del subtítulo'});
+  await vertical.scrollIntoViewIfNeeded();
+  const track=await vertical.boundingBox();
+  assert.ok(track);
+  await vertical.click({position:{x:track.width*.43,y:track.height/2}});
+  await page.waitForTimeout(350);
+  position[format]=(await saved()).captionPositions[format];
+  assert.notEqual(position[format].x,dragPosition.x,'El teclado debe poder desplazar el subtítulo horizontalmente');
+  assert.notEqual(position[format].y,dragPosition.y,'Un clic debe poder desplazar el subtítulo verticalmente');
   await hit.click();assert.equal(await page.getByRole('textbox',{name:'Texto del subtítulo en el video'}).inputValue(),text);await page.keyboard.press('Escape');
   const preview=await sample();assert.ok(preview.width>0&&preview.y<.65,JSON.stringify(preview));
   const start=await hit.boundingBox();await page.mouse.move(start.x+start.width/2,start.y+start.height/2);await page.mouse.down();await page.mouse.move(canvas.x+canvas.width*.5,canvas.y+canvas.height*.2,{steps:4});await page.keyboard.press('Escape');await page.mouse.up();await page.waitForTimeout(200);assert.deepEqual((await saved()).captionPositions[format],position[format],'Canceled drag must not save');

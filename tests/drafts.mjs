@@ -18,9 +18,11 @@ try {
   const page = await app.firstWindow(); page.setDefaultTimeout(30000);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.getByRole('button', { name: 'Biblioteca', exact: true }).waitFor();
-  await app.evaluate(({ dialog }) => {
+  await app.evaluate(({ dialog, Tray }) => {
     globalThis.__dialogs = [];
+    globalThis.__notices = [];
     dialog.showMessageBox = async (...args) => { globalThis.__dialogs.push(args.at(-1)); return { response: 2, checkboxChecked: false }; };
+    Tray.prototype.displayBalloon = options => globalThis.__notices.push(options.content);
   });
   const modal = page.getByRole('dialog');
   const decision = async (value, trigger = () => page.getByRole('button', {name:'Volver',exact:true}).click()) => {
@@ -70,7 +72,7 @@ try {
   assert.equal((await library()).some(r => r.id === first.id), false);
   await assert.rejects(fs.stat(original(first)));
   assert.equal((await library()).find(r => r.id === intact.id).saved, true);
-  const remainingCaches = await fs.readdir(path.join(process.env.TEMP, 'LocalRecorder', 'editor-preview'));
+  const remainingCaches = await fs.readdir(path.join(profile, 'editor-preview'));
   assert.ok(!remainingCaches.some(name => name.startsWith(first.id)), 'Eliminar debe limpiar el proxy y la forma de onda de la toma.');
   console.log('PASS Cancelar y eliminar con limpieza de temporales, preservando otros borradores.');
 
@@ -116,10 +118,11 @@ try {
   const fourth = await take('Fallo al guardar'); await refreshLibrary(); await open(fourth);
   await page.getByRole('textbox', { name: 'Nombre de grabación' }).fill('');
   await decision(0);
-  await page.getByRole('alert').filter({ hasText: /nombre de 1 a 160/ }).waitFor();
+  for (let attempt = 0; attempt < 60 && !await app.evaluate(() => globalThis.__notices.some(message => /nombre de 1 a 160/i.test(message))); attempt++) await page.waitForTimeout(50);
+  assert.ok(await app.evaluate(() => globalThis.__notices.some(message => /nombre de 1 a 160/i.test(message))));
   assert.ok((await fs.stat(original(fourth))).size > 0);
   assert.equal(await page.getByRole('heading', { name: 'Así quedó tu grabación' }).count(), 1);
-  await page.getByRole('button', { name: 'Cerrar aviso', exact: true }).click();
+  assert.equal(await page.getByRole('button', { name: 'Cerrar aviso', exact: true }).count(), 0);
   await page.getByRole('textbox', { name: 'Nombre de grabación' }).fill('Fallo al guardar');
   await page.getByRole('button', { name: 'Más opciones de grabación' }).click();
   await decision(2,()=>page.getByRole('button',{name:'Grabar otra vez',exact:true}).click());

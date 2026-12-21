@@ -73,6 +73,7 @@ export type CameraEffectPerformance = 'off' | 'loading' | 'optimal' | 'limited' 
 export interface Config { settings: Settings; root: string; systemAudioSupported: boolean; shortcutErrors: string[]; recovered: number; firstRun: boolean; version: string }
 export interface PresentationAssets { width:number; height:number; base:ArrayBuffer; decoration:ArrayBuffer; screenMask:ArrayBuffer; cameraMask:ArrayBuffer; captions?:CaptionPlan }
 export interface DesktopAPI {
+  notify: (message: string) => Promise<void>;
   appendVoice(id:string,data:ArrayBuffer):Promise<void>; finishVoice(id:string):Promise<boolean>; abortVoice(id:string):Promise<void>;
   captions(id:string):Promise<CaptionState>; ensureCaptions(id:string):Promise<CaptionState>; retryCaptions(id:string):Promise<CaptionState>; cancelCaptions(id:string):Promise<void>;
   saveCaptions(id:string,document:CaptionDocument):Promise<CaptionDocument>; onCaptions(fn:(state:CaptionState)=>void):()=>void;
@@ -89,10 +90,10 @@ export interface DesktopAPI {
   saveEdits(id: string, cuts: CutRange[]): Promise<Recording>; saveScreenshot(id: string, png: ArrayBuffer): Promise<string | null>; copyScreenshot(png: ArrayBuffer): Promise<boolean>;
   library(): Promise<Recording[]>; rename(id: string, title: string): Promise<Recording>; remove(id: string): Promise<boolean>; removeMany(ids: string[]): Promise<number>;
   thumbnail(id: string): Promise<string | null>; editorProxy(id: string): Promise<EditorMedia>; exportMp4(id: string, title: string, cuts: CutRange[], duration: number, format?: EditorFormat, assets?:PresentationAssets): Promise<string | null>;
-  cancelExport(id: string): Promise<boolean>; clearEditorCache(): Promise<number>;
+  cancelExport(id: string): Promise<boolean>; revealExport(id: string): Promise<void>; clearEditorCache(): Promise<number>;
   cursor(displayId: string): Promise<CursorState>; storageStats(): Promise<StorageStats>;
   openFolder(id?: string): Promise<void>; status(s: Status): Promise<void>; layout(page: string): Promise<void>;
-  stageLayout(page: string): Promise<void>; revealLayout(): Promise<void>;
+  fitHome(height: number): Promise<void>; stageLayout(page: string): Promise<void>; revealLayout(): Promise<void>;
   close(): Promise<void>; minimize(): Promise<void>; bubble(show: boolean, fullscreen?: boolean): Promise<void>; bubbleConfig(): Promise<Settings>;
   bubblePosition(): Promise<BubblePosition>;
   cameraAction(action: CameraAction): Promise<Settings>; chooseCameraImage(): Promise<Settings | null>;

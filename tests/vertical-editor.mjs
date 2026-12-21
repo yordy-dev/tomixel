@@ -14,7 +14,7 @@ for(const kind of ['screen','camera'])await fs.copyFile(path.join('test-results'
 await fs.copyFile(path.join('test-results',existing,'main.webm'),path.join(root,'.pending',`${id}.webm`));
 const meta={version:1,duration:6,screen:{width:960,height:540},camera:{width:640,height:480},crop:{x:0,y:0,width:1,height:1},mirror:false,fps:30,cursor:[{time:0,x:0,y:.5},{time:2,x:1,y:.5},{time:4,x:0,y:.5},{time:6,x:1,y:.5}]};
 await fs.writeFile(path.join(root,'.sources',id,'sources.json'),JSON.stringify(meta));
-await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'Vertical de prueba',filename:`${id}.webm`,duration:6,size:100000,saved:true,hasSources:true,cuts:[],createdAt:new Date().toISOString()}]));
+await fs.writeFile(path.join(root,'recordings.json'),JSON.stringify([{id,title:'Vertical de prueba',filename:`${id}.webm`,duration:6,size:100000,saved:true,hasSources:true,cuts:[],format:{output:'original',cameraShare:30,base:'fit',ranges:[],captionsEnabled:false},createdAt:new Date().toISOString()}]));
 // Saved recordings live in recordings, not .pending.
 await fs.mkdir(path.join(root,'recordings'),{recursive:true});await fs.rename(path.join(root,'.pending',`${id}.webm`),path.join(root,'recordings',`${id}.webm`));
 const env={...process.env,LOCAL_RECORDER_TEST_DIR:profile,LOCAL_RECORDER_PACKAGED_TEST:'1'};delete env.ELECTRON_RUN_AS_NODE;

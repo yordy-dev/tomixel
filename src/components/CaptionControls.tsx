@@ -1,8 +1,25 @@
 import {CaptionStyles} from './CaptionStyles';
 import type {CaptionStyle} from '../../shared/caption-style';
 import {useEffect,useRef} from 'react';
-import type {CaptionDocument,CaptionState} from '../../shared/captions';
-interface Props {moved?:boolean;resetPosition?:()=>void;style:CaptionStyle;changeStyle:(style:CaptionStyle)=>void;active:boolean;toggle:()=>void;state:CaptionState;document:CaptionDocument|null;saving:boolean;saveError:string;edit:(id:string,text:string)=>void;remove:(id:string)=>void;flush:()=>Promise<unknown>;retry:()=>Promise<void>;seek:(time:number)=>void}
+import {captionZone,supportsCaptions,type CaptionDocument,type CaptionState} from '../../shared/captions';
+import type {EditorFormat,Point} from '../../shared/reframe';
+interface Props {format:EditorFormat;movePosition:(point:Point|null)=>void;style:CaptionStyle;changeStyle:(style:CaptionStyle)=>void;active:boolean;toggle:()=>void;state:CaptionState;document:CaptionDocument|null;saving:boolean;saveError:string;flush:()=>Promise<unknown>;retry:()=>Promise<void>}
+
+function CaptionPosition({format,move}: {format:EditorFormat;move:(point:Point|null)=>void}) {
+  if (!supportsCaptions(format)) return null;
+  const frameWidth = 1920;
+  const zone = captionZone(format, frameWidth);
+  const {left,right,top,bottom} = zone.bounds;
+  const percent = (value:number,min:number,max:number) => Math.round(Math.max(0, Math.min(1, (value-min)/(max-min))) * 100);
+  const horizontal = percent(zone.x,left,right), vertical = percent(zone.y,top,bottom);
+  const place = (x:number,y:number) => move({x:(x+zone.width/2)/frameWidth,y:(y+zone.height/2)/zone.frameHeight});
+  return <fieldset className="caption-placement">
+    <legend>Ubicación</legend>
+    <label><span>Horizontal</span><input type="range" aria-label="Ubicación horizontal del subtítulo" min={0} max={100} value={horizontal} onChange={event => place(left+(right-left)*Number(event.target.value)/100,zone.y)} /></label>
+    <label><span>Vertical</span><input type="range" aria-label="Ubicación vertical del subtítulo" min={0} max={100} value={vertical} onChange={event => place(zone.x,top+(bottom-top)*Number(event.target.value)/100)} /></label>
+    {format.captionPositions?.[format.output] && <button type="button" className="text-button" onClick={() => move(null)}>Restablecer ubicación</button>}
+  </fieldset>;
+}
 export const captionSummary=(state:CaptionState,active:boolean)=>!active?'Ocultos':({idle:'Automáticos',downloading:'Descargando…',transcribing:'Generando…',ready:'Listos',empty:'Sin voz',error:'Reintentar',paused:'En pausa'}[state.phase]);
 export function CaptionControls(p:Props){
   const working=['downloading','transcribing'].includes(p.state.phase)||p.state.phase==='idle'&&!p.document;
@@ -11,8 +28,8 @@ export function CaptionControls(p:Props){
     {p.active&&<>{p.state.phase!=='ready'&&<p role="status" className="caption-status">{p.state.message||'Preparando subtítulos…'}</p>}{working&&p.state.percent!==undefined&&<progress aria-label="Progreso de subtítulos" max={100} value={p.state.percent}/>}
       {p.state.source==='mixed'&&<p className="caption-note">Esta toma usa el audio del video: puede incluir voces del sistema.</p>}
       {((!p.document&&['error','paused'].includes(p.state.phase))||p.state.phase==='empty')&&<button className="secondary" onClick={()=>void p.retry()}>Reintentar</button>}
+      {!!p.document?.cues.length && <CaptionPosition format={p.format} move={p.movePosition} />}
       <CaptionStyles value={p.style} change={p.changeStyle}/>
-      {p.moved&&<button className="text-button" onClick={p.resetPosition}>Restablecer ubicación</button>}
       {!!p.document?.cues.length&&<button className="text-button caption-recognize" disabled={working} title="Reemplazar los subtítulos de esta toma con un nuevo reconocimiento" onClick={()=>void p.retry()}>Volver a reconocer</button>}
       {p.saving&&<small role="status">Guardando cambios…</small>}{p.saveError&&<div role="alert"><p>{p.saveError}</p><button className="secondary" onClick={()=>void p.flush().catch(()=>{})}>Guardar de nuevo</button></div>}
     </>}

@@ -50,7 +50,8 @@ export function captionZone(format:EditorFormat,width:number) {
   const presentation=isPresentation(format),zoneWidth=width*(presentation?.62:output==='horizontal'?.82:.88),height=presentation?frameHeight*.16:lineHeight*2;
   const x=presentation?width*(!format.horizontal?.position.endsWith('right')?.26:.12):(width-zoneWidth)/2,y=presentation?frameHeight*.815:frameHeight*.80-height/2;
   const position=format.captionPositions?.[output],padding=16*scale;
-  return {x:position?Math.max(padding,Math.min(width-zoneWidth-padding,position.x*width-zoneWidth/2)):x,y:position?Math.max(padding,Math.min(frameHeight-height-padding,position.y*frameHeight-height/2)):y,width:zoneWidth,height,fontSize,lineHeight,scale,frameHeight};
+  const bounds={left:padding,right:width-zoneWidth-padding,top:padding,bottom:frameHeight-height-padding};
+  return {x:position?Math.max(bounds.left,Math.min(bounds.right,position.x*width-zoneWidth/2)):x,y:position?Math.max(bounds.top,Math.min(bounds.bottom,position.y*frameHeight-height/2)):y,width:zoneWidth,height,fontSize,lineHeight,scale,frameHeight,bounds};
 }
 export function wrapCaption(text:string,measure:(text:string)=>number,width:number):string[][] {
   const lines:string[]=[];let line='';

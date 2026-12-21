@@ -5,6 +5,7 @@ function listen<T>(channel: string, fn: (value: T) => void) {
   ipcRenderer.on(channel, listener); return () => ipcRenderer.removeListener(channel, listener);
 }
 const api: DesktopAPI = {
+  notify: message => ipcRenderer.invoke('notify', message),
   appendVoice:(id,data)=>ipcRenderer.invoke('append-voice',id,data),finishVoice:id=>ipcRenderer.invoke('finish-voice',id),abortVoice:id=>ipcRenderer.invoke('abort-voice',id),
   captions:id=>ipcRenderer.invoke('captions',id),ensureCaptions:id=>ipcRenderer.invoke('captions-ensure',id),retryCaptions:id=>ipcRenderer.invoke('captions-retry',id),cancelCaptions:id=>ipcRenderer.invoke('captions-cancel',id),
   saveCaptions:(id,document)=>ipcRenderer.invoke('captions-save',id,document),onCaptions:fn=>listen('captions-state',fn),
@@ -19,9 +20,10 @@ const api: DesktopAPI = {
   saveEdits: (id, cuts) => ipcRenderer.invoke('save-edits', id, cuts), saveScreenshot: (id, png) => ipcRenderer.invoke('save-screenshot', id, png), copyScreenshot: png => ipcRenderer.invoke('copy-screenshot', png),
   library: () => ipcRenderer.invoke('library'), rename: (id, title) => ipcRenderer.invoke('rename', id, title), remove: id => ipcRenderer.invoke('remove', id), removeMany: ids => ipcRenderer.invoke('remove-many', ids),
   thumbnail: id => ipcRenderer.invoke('thumbnail', id), editorProxy: id => ipcRenderer.invoke('editor-proxy', id), exportMp4: (id, title, cuts, duration, format, assets) => ipcRenderer.invoke('export-mp4', id, title, cuts, duration, format,assets),
-  cancelExport: id => ipcRenderer.invoke('cancel-export', id), clearEditorCache: () => ipcRenderer.invoke('clear-editor-cache'),
+  cancelExport: id => ipcRenderer.invoke('cancel-export', id), revealExport: id => ipcRenderer.invoke('reveal-export', id), clearEditorCache: () => ipcRenderer.invoke('clear-editor-cache'),
   cursor: displayId => ipcRenderer.invoke('cursor', displayId), storageStats: () => ipcRenderer.invoke('storage-stats'),
   openFolder: id => ipcRenderer.invoke('open-folder', id), status: s => ipcRenderer.invoke('status', s), layout: page => ipcRenderer.invoke('layout', page),
+  fitHome: height => ipcRenderer.invoke('fit-home', height),
   stageLayout: page => ipcRenderer.invoke('stage-layout', page), revealLayout: () => ipcRenderer.invoke('reveal-layout'),
   close: () => ipcRenderer.invoke('close'), minimize: () => ipcRenderer.invoke('minimize'), bubble: (show, fullscreen) => ipcRenderer.invoke('bubble', show, fullscreen), bubbleConfig: () => ipcRenderer.invoke('bubble-config-current'),
   bubblePosition: () => ipcRenderer.invoke('bubble-position-current'),

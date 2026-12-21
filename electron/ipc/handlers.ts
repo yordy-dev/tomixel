@@ -1,7 +1,7 @@
 import { app, ipcMain, clipboard, desktopCapturer, dialog, session, shell, nativeImage, screen } from 'electron';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { preferences, storage, windows, state, captionJobs, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady, setReviewActive, closeReviewed } from '../main/index';
+import { preferences, storage, windows, state, captionJobs, setStatus, setStore, shortcutErrors, recovered, registerShortcuts, checkShortcuts, exitReady, setReviewActive, closeReviewed, notifyTomixel } from '../main/index';
 import { validateSettings } from '../main/settings';
 import { RecordingStore, validTitle } from '../main/storage';
 import { trusted } from '../windows/manager';
@@ -13,6 +13,7 @@ import type { CameraVideoPacket } from '../../shared/types';
 export function registerIPC() {
   let selection: { id: string; audio: boolean; expires: number } | null = null;
   const exports = new Map<string, AbortController>();
+  let lastExport: { id: string; file: string } | null = null;
   let tail = Promise.resolve();
   const config = () => ({ settings: preferences.settings, root: preferences.root, systemAudioSupported: process.platform === 'win32', shortcutErrors, recovered: storage ? storage.list().filter(item => item.recovered).length : recovered, firstRun: preferences.firstRun, version: app.getVersion() });
   function handle(channel: string, fn: (...args: any[]) => unknown, serial = false, allowBubble = false) {
@@ -24,6 +25,7 @@ export function registerIPC() {
     });
   }
   const trustedVideoSender = (event: Electron.IpcMainEvent) => event.senderFrame && event.senderFrame === event.sender.mainFrame && trusted(event.senderFrame.url);
+  handle('notify', notifyTomixel);
   ipcMain.on('camera-video-ready', event => {
     const sender = event.sender;
     if (!trustedVideoSender(event) || sender !== windows.camera?.webContents) return;
@@ -273,10 +275,18 @@ export function registerIPC() {
     if (exports.has(id)) throw new Error('Ya hay una exportación en curso.');
     const controller = new AbortController(); exports.set(id, controller);
     try {
-      return await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal, format,assets);
+      const file = await exportMp4(storage, recording, title, cuts, duration, preferences.settings.captureResolution, percent => windows.main.webContents.send('editor-progress', { id, percent, stage: 'Exportando MP4' }), controller.signal, format,assets);
+      if (file) lastExport = { id, file };
+      return file;
     } finally { exports.delete(id); }
   }, true);
   handle('cancel-export', id => { const controller = exports.get(id); if (!controller) return false; controller.abort(); return true; });
+  handle('reveal-export', async id => {
+    if (!lastExport || lastExport.id !== id) throw new Error('No hay un MP4 exportado para esta grabación.');
+    const file = lastExport.file;
+    if (!(await fs.stat(file).catch(() => null))?.isFile()) throw new Error('El MP4 exportado ya no está en esa ubicación.');
+    shell.showItemInFolder(file);
+  });
   handle('clear-editor-cache', () => clearEditorCache(), true);
   handle('storage-stats', async () => { const stats = await fs.statfs(preferences.root); return { freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }; });
   handle('cursor', displayId => {
@@ -291,6 +301,7 @@ export function registerIPC() {
     if (!value || !['idle', 'preparing', 'countdown', 'recording', 'paused', 'finishing', 'finished'].includes(value.phase) || !Number.isFinite(value.elapsed) || value.elapsed < 0 || typeof value.mic !== 'boolean' || typeof value.camera !== 'boolean') throw new Error('Estado inválido.');
     setStatus(value);
   });
+  handle('fit-home', height => { if (Number.isFinite(height)) windows.fitHome(height); });
   handle('layout', page => windows.layout(page, preferences.settings));
   handle('stage-layout', page => {
     if (typeof page !== 'string' || !['home', 'home-tutorial', 'settings', 'library', 'sources', 'preview', 'help', 'controller', 'controller-zoom', 'countdown'].includes(page)) throw new Error('Diseño inválido.');

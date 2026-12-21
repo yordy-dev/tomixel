@@ -37,7 +37,7 @@ try {
   await page.getByRole('button', { name: 'Iniciar grabación', exact: true }).waitFor();
   await page.getByRole('button', { name: /Qué quieres grabar/ }).click();
   await page.getByRole('button', { name: 'Seleccionar área', exact: true }).click();
-  const stage = page.getByRole('img', { name: 'Vista previa para seleccionar el área de grabación' }); await stage.waitFor();
+  const stage = page.getByRole('group', { name: 'Área de grabación', exact: true }); await stage.waitFor();
   const previewQuality = await stage.locator('img').evaluate(image => ({ naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, renderedWidth: image.getBoundingClientRect().width, pixelRatio: devicePixelRatio }));
   assert.ok(previewQuality.naturalWidth >= previewQuality.renderedWidth * Math.min(2, previewQuality.pixelRatio) * .95, `Area preview is being enlarged: ${JSON.stringify(previewQuality)}`);
   await page.screenshot({ path: path.join(output, '01-area-empty.png') }); pass('Select area uses a high-density screen preview', previewQuality);
@@ -46,7 +46,7 @@ try {
   await page.mouse.down(); await page.mouse.move(box.x + box.width * .78, box.y + box.height * .7, { steps: 8 }); await page.mouse.up();
   const selection = page.locator('.area-selection'); await selection.waitFor(); const selectedBox = await selection.boundingBox(); assert.ok(selectedBox);
   const expectedAspect = selectedBox.width / selectedBox.height;
-  assert.match(await selection.innerText(), /^\d+ × \d+ px$/); assert.equal(await page.getByRole('button', { name: 'Usar esta área' }).isEnabled(), true);
+  assert.match(await page.locator('#area-size').innerText(), /^\d+ × \d+ px$/); assert.equal(await page.getByRole('button', { name: 'Usar esta área' }).isEnabled(), true);
   await page.screenshot({ path: path.join(output, '02-area-selected.png') }); pass('Drag creates a bounded area and enables confirmation', { expectedAspect });
   await page.getByRole('button', { name: 'Usar esta área' }).click(); await page.getByText(/Área seleccionada/).waitFor(); pass('Selected area returns to the recorder panel');
   await page.getByRole('button', { name: 'Iniciar grabación', exact: true }).click(); await page.getByRole('timer').waitFor();

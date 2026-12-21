@@ -1,0 +1,44 @@
+/* Shared colors and control shapes for the Tomixel interface. */
+:root {
+  --surface: #fff;
+  --soft: #f3f4f6;
+  --line: #e3e5ea;
+  --text: #292d33;
+  --muted: #626a77;
+  --coral: #f56549;
+  --action: #bc462f;
+  --action-hover: #a93b29;
+  --focus-ring: #a93b29;
+  --selection: #fff0eb;
+  --selection-border: #d86652;
+  --green: #248962;
+  --success-text: #196447;
+  --danger-text: #a33038;
+  --warning-text: #805811;
+  --shadow: 0 5px 18px #19212d1a;
+  --popover-shadow: 0 10px 32px #15223925;
+  --dialog-backdrop: #151c2966;
+  --radius-control: 10px;
+  --radius-panel: 12px;
+  --radius-dialog: 18px;
+  --motion-control: 150ms;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --surface: #22252b;
+  --soft: #2c3037;
+  --line: #3b4049;
+  --text: #edf0f5;
+  --muted: #aeb6c2;
+  --focus-ring: #ffb39d;
+  --selection: #49312d;
+  --selection-border: #f28d7a;
+  --success-text: #88ddb6;
+  --danger-text: #ffadb1;
+  --warning-text: #f4c879;
+  --shadow: 0 5px 18px #0006;
+  --popover-shadow: 0 10px 32px #0008;
+  --dialog-backdrop: #0c0f17a8;
+  color-scheme: dark;
+}

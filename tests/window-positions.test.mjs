@@ -15,7 +15,7 @@ test('Independent defaults share a visual top/right margin and legacy positions 
  const windowsId=514651111,pref={displayId:windowsId,right:60,top:50},camera={displayId:windowsId,horizontal:'left',vertical:'bottom',edgeX:32,edgeY:80};
  assert.deepEqual(p.loadWindowPositions({version:2,views:{home:pref},camera}),{version:2,views:{home:pref},camera},'Windows monitor IDs are not limited to the coordinate range');
  const flush=p.panelBounds('home',{displayId:1,right:0,top:0},display);
- assert.equal(flush.x,1240);assert.equal(flush.y,0,'An intentional zero edge gap must not become the default margin');
+ assert.equal(flush.x + flush.width,display.workArea.width);assert.equal(flush.y,0,'An intentional zero edge gap must not become the default margin');
 });
 test('Temporary clamping and independent auxiliary positions preserve the preferred anchor',()=>{
  const pref={displayId:1,right:32,top:600},snapshot=structuredClone(pref),large=p.panelBounds('settings',pref,display);
@@ -55,7 +55,7 @@ test('Permanent editor stays within the active monitor without shrinking other w
   assert.equal(r.width,Math.min(1440,area.width));assert.equal(r.height,Math.min(860,area.height));
   assert.ok(r.x>=area.x&&r.y>=area.y&&r.x+r.width<=area.x+area.width&&r.y+r.height<=area.y+area.height);
  }
- assert.deepEqual(p.windowSizes.home,[360,480]);assert.deepEqual(p.windowSizes.settings,[800,700]);
+ assert.deepEqual(p.windowSizes.home,[380,462]);assert.deepEqual(p.windowSizes.settings,[800,700]);
 });
 test('Inspector resizing limits retain useful video space and reject corrupt preferences',()=>{
  assert.equal(p.inspectorWidth(NaN),340);assert.equal(p.inspectorWidth(100),300);assert.equal(p.inspectorWidth(900),440);

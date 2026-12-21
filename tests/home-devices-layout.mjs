@@ -15,7 +15,7 @@ try{
   navigator.mediaDevices.getUserMedia=async constraints=>{await new Promise(resolve=>setTimeout(resolve,400));return get(constraints);};
  });
  await page.reload();await page.waitForFunction(()=>document.querySelector('[data-tour="record"]')?.disabled===false);
- assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight]),[360,480]);
+ assert.equal(await page.evaluate(()=>innerWidth),380);
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
   for(const device of ['cámara','cámara','micrófono','micrófono']){

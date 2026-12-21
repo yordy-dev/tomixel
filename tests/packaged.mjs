@@ -12,7 +12,7 @@ try {
   evidence.config = await page.evaluate(() => window.desktop.config());
   await page.getByRole('button', { name: /Qué quieres grabar/ }).click();
   await page.getByRole('button', { name: 'Seleccionar área', exact: true }).click();
-  const areaPreview = page.getByRole('img', { name: 'Vista previa para seleccionar el área de grabación' }); await areaPreview.waitFor();
+  const areaPreview = page.getByRole('group', { name: 'Área de grabación', exact: true }); await areaPreview.waitFor();
   evidence.areaPreview = await areaPreview.locator('img').evaluate(image => ({ naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight, renderedWidth: image.getBoundingClientRect().width, pixelRatio: devicePixelRatio }));
   assert.ok(evidence.areaPreview.naturalWidth >= evidence.areaPreview.renderedWidth * Math.min(2, evidence.areaPreview.pixelRatio) * .95);
   await page.getByRole('button', { name: 'Volver', exact: true }).click();

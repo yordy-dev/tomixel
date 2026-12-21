@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AlertCircle, CircleCheck, X } from 'lucide-react';
 import { CURRENT_TUTORIAL_VERSION, type CameraAction, type Config, type Recording, type Settings, type Source } from '../shared/types';
 import { RecorderEngine } from './services/recorder';
 import { RecorderPanel } from './screens/RecorderPanel';
@@ -12,25 +11,27 @@ import { Help } from './screens/Help';
 import { Tutorial } from './components/Tutorial';
 import { BrandMark } from './components/ui';
 import { mediaError } from './utils/format';
+import { notifyTomixel } from './utils/notifications';
 import { transitionWindow } from './utils/window-transition';
 
 export default function App() {
   const [engine] = useState(() => new RecorderEngine());
   const state = useSyncExternalStore(engine.subscribe, engine.snapshot);
   const [config, setConfig] = useState<Config | null>(null), [page, setPage] = useState('home'), [tab, setTab] = useState('recording');
-  const [source, setSource] = useState<Source | null>(null), [recording, setRecording] = useState<Recording | null>(null), [error, setError] = useState(''), [feedback, setFeedback] = useState('');
+  const [source, setSource] = useState<Source | null>(null), [recording, setRecording] = useState<Recording | null>(null);
+  const [startupFailed, setStartupFailed] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const startingAfterPick = useRef(false), exiting = useRef(false), restarting = useRef(false), resumeAfterSettings = useRef(false), stopShortcutDeadline = useRef(0);
   const leaveGuard = useRef<(() => Promise<boolean>) | null>(null), leavingReview = useRef(false);
   const registerLeaveGuard = useCallback((guard: (() => Promise<boolean>) | null) => { leaveGuard.current = guard; }, []);
-  const report = useCallback((e: unknown) => setError(mediaError(e)), []);
+  const report = useCallback((e: unknown) => notifyTomixel(mediaError(e)), []);
   const active = !['idle', 'finished'].includes(state.phase);
   useEffect(() => { const stopBrowserZoom = (event: WheelEvent) => { if (event.ctrlKey) event.preventDefault(); }; window.addEventListener('wheel', stopBrowserZoom, { passive: false }); return () => window.removeEventListener('wheel', stopBrowserZoom); }, []);
   useEffect(() => window.desktop.onBubbleConfig(settings => { engine.configure(settings); setConfig(current => current ? { ...current, settings } : current); }), [engine]);
   useEffect(() => { if (config) engine.configure(config.settings); }, [config?.settings, engine]);
   useEffect(() => {
-    void window.desktop.config().then(c => { setConfig(c); if (c.recovered) setError('Hay borradores recuperados en tu biblioteca. Puedes reproducirlos y guardarlos.'); if (c.firstRun || c.settings.onboardingVersion < CURRENT_TUTORIAL_VERSION) setShowTutorial(true); }).catch(report);
+    void window.desktop.config().then(c => { setConfig(c); if (c.recovered) notifyTomixel('Hay borradores recuperados en tu biblioteca. Puedes reproducirlos y guardarlos.'); if (c.firstRun || c.settings.onboardingVersion < CURRENT_TUTORIAL_VERSION) setShowTutorial(true); }).catch(reason => { setStartupFailed(true); report(reason); });
     void window.desktop.sources().then(s => setSource(s.find(x => x.id.startsWith('screen')) || null)).catch(report);
     const refresh = () => void engine.enumerate().catch(report);
     navigator.mediaDevices.addEventListener('devicechange', refresh);
@@ -59,7 +60,8 @@ export default function App() {
     const apply = () => document.documentElement.dataset.theme = config?.settings.theme === 'system' ? (media.matches ? 'dark' : 'light') : config?.settings.theme || 'light';
     apply(); media.addEventListener('change', apply); return () => media.removeEventListener('change', apply);
   }, [config?.settings.theme]);
-  useEffect(() => { if (!feedback) return; const timer = window.setTimeout(() => setFeedback(''), 2600); return () => window.clearTimeout(timer); }, [feedback]);
+  useEffect(() => { if (state.error) notifyTomixel(state.error); }, [state.error]);
+  useEffect(() => { if (state.warning) notifyTomixel(state.warning); }, [state.warning]);
   async function leaveReview(action: () => void | Promise<void>) {
     if (leavingReview.current) return;
     leavingReview.current = true;
@@ -72,7 +74,7 @@ export default function App() {
     const destination = next === 'tutorial-home' ? 'home' : next.startsWith('settings-') ? 'settings' : next;
     const layout = active && destination !== 'settings' ? (['preparing', 'countdown'].includes(state.phase) ? 'countdown' : state.zoom > 100 ? 'controller-zoom' : 'controller') : next === 'tutorial-home' ? 'home-tutorial' : destination;
     return transitionWindow(layout, () => {
-      setError(''); engine.clearError();
+      engine.clearError();
       if (next.startsWith('settings-')) { setTab(next.split('-')[1]); setPage('settings'); }
       else { if (next === 'settings') setTab('recording'); setPage(destination); }
     });
@@ -85,12 +87,12 @@ export default function App() {
     if (savingSettings || active || !config) return;
     if (state.phase === 'finished') { again(); return; }
     if (!source) { startingAfterPick.current = true; navigate('sources'); return; }
-    setError(''); await engine.start(source.id, source.crop, source.displayId);
+    engine.clearError(); await engine.start(source.id, source.crop, source.displayId);
   }
   const stop = () => { void engine.stop().catch(report); };
   async function restartRecording() {
     if (!config || !source || restarting.current || !['recording', 'paused'].includes(state.phase)) return;
-    restarting.current = true; resumeAfterSettings.current = false; setError('');
+    restarting.current = true; resumeAfterSettings.current = false; engine.clearError();
     try {
       // Keep the finishing/idle states hidden while the current take is
       // discarded. The next visible frame is the new fullscreen countdown.
@@ -100,7 +102,7 @@ export default function App() {
       setRecording(null); engine.reset();
       void engine.prepare(config.settings);
       await engine.start(source.id, source.crop, source.displayId);
-      setFeedback('Grabación reiniciada desde cero.');
+      notifyTomixel('Grabación reiniciada desde cero.');
     } catch (e) { await transitionWindow('home', () => setPage('home')); report(e); }
     finally { restarting.current = false; }
   }
@@ -117,15 +119,15 @@ export default function App() {
   useEffect(() => window.desktop.onCommand(command => {
     const cameraShortcut = (action: CameraAction) => void window.desktop.cameraAction(action).then(settings => {
       const label = action === 'small' ? 'Cámara pequeña' : action === 'medium' ? 'Cámara mediana' : action === 'fullscreen' ? (settings.cameraView === 'fullscreen' ? 'Cámara a pantalla completa' : 'Cámara en burbuja') : settings.cameraView === 'image' ? 'Imagen de cámara activada' : 'Cámara en vivo activada';
-      setFeedback(`${label}.${state.phase === 'finished' ? ' Se aplicará en la próxima grabación.' : ''}`);
+      notifyTomixel(`${label}.${state.phase === 'finished' ? ' Se aplicará en la próxima grabación.' : ''}`);
     }).catch(report);
     if (command === 'record') {
       if (['recording', 'paused'].includes(state.phase)) {
         if (Date.now() <= stopShortcutDeadline.current) { stopShortcutDeadline.current = 0; stop(); }
-        else { stopShortcutDeadline.current = Date.now() + 1800; setFeedback('Pulsa otra vez el atajo de iniciar para detener la grabación.'); }
+        else { stopShortcutDeadline.current = Date.now() + 1800; notifyTomixel('Pulsa otra vez el atajo de iniciar para detener la grabación.'); }
       } else if (active) stop();
       else if (page === 'home') void start();
-      else void leaveReview(async () => { setRecording(null); engine.reset(); await navigateNow('home'); setFeedback('Listo. Pulsa el atajo otra vez para iniciar.'); });
+      else void leaveReview(async () => { setRecording(null); engine.reset(); await navigateNow('home'); notifyTomixel('Listo. Pulsa el atajo otra vez para iniciar.'); });
     }
     if (command === 'pause') engine.pause();
     if (command === 'mic') { if (active) engine.toggleMic(); else if (config) void change({ micEnabled: !config.settings.micEnabled }); }
@@ -147,19 +149,16 @@ export default function App() {
   }), [active, page, source, config, savingSettings, state.phase]);
   async function folder() { try { const root = await window.desktop.chooseFolder(); if (root && config) setConfig({ ...config, root }); } catch (e) { report(e); } }
   const again = () => { void leaveReview(async () => { setRecording(null); engine.reset(); await navigateNow('home'); }); };
-  const problem = error || state.error || state.warning;
-  const message = problem || feedback;
-  if (!config) return <div className="app-shell loading"><BrandMark /><p>{error || 'Abriendo Tomixel…'}</p></div>;
-  return <div className={`app-shell ${!active && page === 'home' ? 'home-shell' : ''} ${page === 'settings' ? 'settings-shell' : ''} ${active ? 'is-recording' : ''} ${['preparing', 'countdown'].includes(state.phase) ? 'countdown-shell' : ''}`}>
+  if (!config) return <div className="app-shell loading"><BrandMark />{startupFailed ? <button className="secondary" onClick={() => window.location.reload()}>Reintentar</button> : <p>Abriendo Tomixel…</p>}</div>;
+  return <div className={`app-shell ${!active && page === 'home' ? 'home-shell' : ''} ${page === 'settings' ? 'settings-shell' : ''} ${page === 'sources' ? 'sources-shell' : ''} ${active ? 'is-recording' : ''} ${['preparing', 'countdown'].includes(state.phase) ? 'countdown-shell' : ''}`}>
     {active && page !== 'settings' ? <Controller state={state} pause={() => engine.pause()} mic={() => engine.toggleMic()} camera={() => engine.toggleCamera()} zoom={() => engine.cycleZoom()} stop={stop} restart={restartRecording} settings={openRecordingSettings} skip={() => engine.skipCountdown()} teleprompter={() => void window.desktop.showTeleprompter().catch(report)} teleprompterAvailable={!!config.settings.teleprompterText.trim()} /> : <>
-      {page === 'home' && <RecorderPanel config={config} state={state} source={source} change={p => void change(p)} navigate={navigate} start={() => void start()} />}
+      {page === 'home' && <RecorderPanel config={config} state={state} source={source} saving={savingSettings} change={p => void change(p)} navigate={navigate} start={() => void start()} />}
       {page === 'settings' && <SettingsScreen config={config} state={state} initialTab={tab} change={change} folder={() => void folder()} back={active ? closeRecordingSettings : () => navigate('home')} error={report} />}
-      {page === 'sources' && <SourcePicker back={() => { startingAfterPick.current = false; navigate('home'); }} error={report} select={s => { setSource(s); navigate('home'); if (startingAfterPick.current) { startingAfterPick.current = false; void engine.start(s.id, s.crop, s.displayId); } }} />}
+      {page === 'sources' && <SourcePicker back={() => { startingAfterPick.current = false; navigate('home'); }} select={s => { setSource(s); navigate('home'); if (startingAfterPick.current) { startingAfterPick.current = false; void engine.start(s.id, s.crop, s.displayId); } }} />}
       {page === 'library' && <Library back={again} error={report} recovered={config.recovered} open={r => { setRecording(r); navigate('preview'); }} />}
       {page === 'preview' && recording && <Preview recording={recording} update={setRecording} back={() => navigate('library')} again={again} error={report} registerLeaveGuard={registerLeaveGuard} resolution={config.settings.captureResolution} />}
       {page === 'help' && <Help back={() => navigate('home')} navigate={navigate} version={config.version} tutorial={() => { navigate('home'); setShowTutorial(true); }} />}
     </>}
-    {message && <div className={`notice ${!problem ? 'success-notice' : ''} ${active ? 'compact-notice' : ''}`} role={problem ? 'alert' : 'status'}>{problem ? <AlertCircle size={17} /> : <CircleCheck size={17} />}<span>{message}</span><button className="icon-button" aria-label="Cerrar aviso" onClick={() => { setError(''); setFeedback(''); engine.clearError(); }}><X size={15} /></button></div>}
     {showTutorial && !active && <Tutorial navigate={next => navigate(next === 'home' ? 'tutorial-home' : next)} finish={() => { navigate('home'); setShowTutorial(false); void change({ onboardingVersion: CURRENT_TUTORIAL_VERSION }); }} />}
   </div>;
 }

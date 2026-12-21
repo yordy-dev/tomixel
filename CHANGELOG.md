@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 1.8.12
+
+- El menú de inicio usa los colores de Ajustes y muestra siempre minimizar y cerrar. El botón de grabación se identifica con un punto sólido.
+- Cámara y Micrófono despliegan los dispositivos en su propia fila. El menú adapta su altura a la selección.
+- En Seleccionar área puedes ajustar las cuatro esquinas, mover el recorte o borrarlo haciendo clic fuera.
+- El editor mantiene el video en su sitio al exportar. Se mejoraron la respuesta al adelantar y cambiar de formato, la búsqueda en Biblioteca y los controles de posición de subtítulos.
+
 ## 1.8.11
 
 - Subtítulos automáticos en Horizontal, Vertical, Retrato y Cuadrado, con los cuatro estilos y Personalizar.

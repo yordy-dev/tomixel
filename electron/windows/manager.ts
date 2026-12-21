@@ -212,6 +212,15 @@ export class Windows {
       if (progress >= 1) { if (this.revealTimer) clearInterval(this.revealTimer); this.revealTimer = null; }
     }, 16);
   }
+  fitHome(cssHeight: number) {
+    if (this.lastPage !== 'home') return;
+    const bounds = this.boundsFor('home');
+    const area = screen.getDisplayMatching(bounds).workArea;
+    const height = Math.min(area.height, Math.max(200, Math.ceil(cssHeight * this.main.webContents.getZoomFactor())));
+    const next = fitWindow({ ...bounds, height }, area);
+    const current = this.main.getBounds();
+    if (current.height !== next.height || current.width !== next.width) this.main.setBounds(next);
+  }
   layout(page: string, s: Settings) {
     if (this.lastPage === page) return;
     if (page !== 'countdown' && !windowSizes[page]) return;

@@ -35,9 +35,9 @@ export class FramingSelection {
     const bounds=e.currentTarget.getBoundingClientRect(),origin=this.point(e.clientX,bounds);
     this.drag={origin,...gestureTarget(e.target,frameSegments(value,total)),moved:false,previous:this.selection,bounds};seek(origin);
   }
-  move(e: Pointer) {
+  move(clientX: number) {
     const active=this.drag;if(!active)return;
-    const {frame,cursor,seek}=this.context(),next=this.point(e.clientX,active.bounds);
+    const {frame,cursor,seek}=this.context(),next=this.point(clientX,active.bounds);
     active.moved ||= Math.abs(next-active.origin)>=frame;if(!active.moved)return;
     if(active.kind!=='select') { if(this.selection)this.set(resize(this.selection,active.kind,next,frame));return; }
     const start=Math.min(active.origin,next),end=Math.max(active.origin,next);

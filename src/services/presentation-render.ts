@@ -35,11 +35,18 @@ export async function makePresentationAssets(format:EditorFormat,width:number,so
   const [base,decoration,screenMask,cameraMask]=await Promise.all([png(layers.base),png(layers.decoration),png(mask(layout.screen,layout.screenRadius)),png(mask(layout.camera,layout.cameraRadius))]);
   return {width:layout.width,height:layout.height,base,decoration,screenMask,cameraMask,...(captionsEnabled(format)&&captions?.cues.length?{captions:captionPlan(captions,format,width)}:{})};
 }
-interface PaintCache {key:string;layout:PresentationLayout;base:HTMLCanvasElement;decoration:HTMLCanvasElement;fit:HTMLCanvasElement}
+interface PaintCache {key:string;layout:PresentationLayout;base:HTMLCanvasElement;decoration:HTMLCanvasElement;fit:HTMLCanvasElement;format:EditorFormat;width:number;sources:EditorSources;captioned:boolean}
 const cache=new WeakMap<CanvasRenderingContext2D,PaintCache>();
 function paintCache(ctx:CanvasRenderingContext2D,format:EditorFormat,width:number,sources:EditorSources,captions?:CaptionDocument|null) {
-  const layout=formatLayout(format,width,sources);if(captionsEnabled(format)&&captions?.cues.length)layout.title=null;const key=JSON.stringify(layout),previous=cache.get(ctx);if(previous?.key===key)return previous;
-  const layers=presentationLayers(layout),next={key,layout,...layers,fit:surface(layout.screen.width,layout.screen.height)};cache.set(ctx,next);return next;
+  const captioned=captionsEnabled(format)&&!!captions?.cues.length,previous=cache.get(ctx);
+  if(previous?.format===format&&previous.width===width&&previous.sources===sources&&previous.captioned===captioned)return previous;
+  const layout=formatLayout(format,width,sources);
+  if(captioned)layout.title=null;
+  const key=JSON.stringify(layout),inputs={format,width,sources,captioned};
+  if(previous?.key===key){Object.assign(previous,inputs);return previous;}
+  const layers=presentationLayers(layout),next={key,layout,...layers,...inputs,fit:surface(layout.screen.width,layout.screen.height)};
+  cache.set(ctx,next);
+  return next;
 }
 export function screenFraming(format:EditorFormat,sources:EditorSources,time:number) { return format.output==='horizontal'?{x:.5,y:.5,fit:1}:framingAt(format,sources.cursor,time,sources.duration); }
 function paintScreen(ctx:CanvasRenderingContext2D,screen:HTMLVideoElement,sources:EditorSources,format:EditorFormat,time:number,layers:PaintCache) {
