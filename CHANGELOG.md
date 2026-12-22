@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 1.8.13
+
+- El menú flotante conserva su altura y reduce el ancho aproximadamente 1 cm, tanto en la vista normal como en la de zoom.
+- Los controles del menú flotante ya no cambian a naranja al pasar el mouse ni al abrir Más opciones.
+- Cámara y Micrófono mantienen el color de sus títulos al pasar el mouse. Iniciar grabación muestra un monitor con indicador de grabación en lugar de un punto aislado.
+
 ## 1.8.12
 
 - El menú de inicio usa los colores de Ajustes y muestra siempre minimizar y cerrar. El botón de grabación se identifica con un punto sólido.

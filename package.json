@@ -1,6 +1,6 @@
 {
   "name": "local-recorder",
-  "version": "1.8.12",
+  "version": "1.8.13",
   "private": true,
   "description": "Grabadora de pantalla local para Windows",
   "author": "Tomixel",
