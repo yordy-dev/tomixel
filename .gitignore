@@ -29,3 +29,11 @@ DIAGNOSTICO_DESFASES_TRANSICIONES_1.7.22.md
 PROPUESTAS_NOMBRE_APP.md
 PROPUESTAS_VISUALES_TOMIXEL.md
 tests/inspect.mjs
+
+# Borradores y recursos de trabajo; solo se publican las capturas y el video del README.
+docs/*
+!docs/images/
+!docs/media/
+concepts_brief.md
+egm_lite_checklist.md
+tests/home-accordion-reference.mjs
