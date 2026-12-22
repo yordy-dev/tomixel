@@ -94,7 +94,7 @@ try {
   assert.deepEqual(await controllerMenu.getByRole('menuitem').allTextContents(), ['Guion', 'Ajustes']);
   assert.equal(await page.locator('.controller-buttons > button').count(), 6);
   const compactController = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'Tomixel').getBounds());
-  assert.deepEqual({ width: compactController.width, height: compactController.height }, { width: 450, height: 175 });
+  assert.deepEqual({ width: compactController.width, height: compactController.height }, { width: 412, height: 175 });
   pass('Controller keeps six primary controls at the balanced intermediate size', compactController);
   await controllerMenu.getByRole('menuitem', { name: 'Ajustes', exact: true }).click();
   await page.getByRole('heading', { name: 'Audio', exact: true }).waitFor();
@@ -126,8 +126,8 @@ try {
   await page.getByRole('button', { name: 'Zoom 100%', exact: true }).click();
   const zoomPreview = page.locator('.zoom-live-preview'); await zoomPreview.waitFor();
   let controllerWhileZoomed;
-  for (let attempt = 0; attempt < 40; attempt++) { controllerWhileZoomed = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'Tomixel').getBounds()); if (controllerWhileZoomed.width === 560 && controllerWhileZoomed.height === 475) break; await page.waitForTimeout(50); }
-  assert.deepEqual({ width: controllerWhileZoomed.width, height: controllerWhileZoomed.height }, { width: 560, height: 475 });
+  for (let attempt = 0; attempt < 40; attempt++) { controllerWhileZoomed = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'Tomixel').getBounds()); if (controllerWhileZoomed.width === 522 && controllerWhileZoomed.height === 475) break; await page.waitForTimeout(50); }
+  assert.deepEqual({ width: controllerWhileZoomed.width, height: controllerWhileZoomed.height }, { width: 522, height: 475 });
   const zoomFrames = await zoomPreview.evaluate(async video => {
     const sample = video; if (sample.readyState < 2) await new Promise(resolve => sample.addEventListener('loadeddata', resolve, { once: true }));
     return await new Promise(resolve => { const started = performance.now(), gaps = []; let frames = 0, previous = started; const next = now => { frames++; gaps.push(now - previous); previous = now; if (now - started >= 750) resolve({ frames, maximumGapMs: Math.max(...gaps) }); else sample.requestVideoFrameCallback(next); }; sample.requestVideoFrameCallback(next); });

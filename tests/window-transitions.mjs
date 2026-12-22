@@ -57,13 +57,25 @@ try {
   const controllerFrames = await captureFrames(page,
     () => page.getByRole('button', { name: 'Empezar ahora', exact: true }).click(),
     () => page.getByRole('button', { name: 'Pausar', exact: true }).waitFor());
-  assert.equal(controllerFrames.some(frame => frame.controller && (frame.width !== 450 || frame.height !== 175)), false, 'El controlador se dibujó con dimensiones incorrectas.');
+  assert.equal(controllerFrames.some(frame => frame.controller && (frame.width !== 412 || frame.height !== 175)), false, 'El controlador se dibujó con dimensiones incorrectas.');
   const controllerBounds = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(window => !window.webContents.getURL().includes('#'))?.getBounds());
+  const stopButton = page.getByRole('button', { name: 'Detener', exact: true });
+  const restingColor = await stopButton.evaluate(button => getComputedStyle(button).backgroundColor);
+  await stopButton.hover();
+  assert.equal(await stopButton.evaluate(button => getComputedStyle(button).backgroundColor), restingColor, 'El botón Detener no debe cambiar de color al pasar el mouse.');
+  const moreButton = page.getByRole('button', { name: 'Más opciones', exact: true });
+  const moreColor = await moreButton.evaluate(button => getComputedStyle(button).backgroundColor);
+  await moreButton.hover();
+  assert.equal(await moreButton.evaluate(button => getComputedStyle(button).backgroundColor), moreColor, 'Más opciones no debe mostrar un fondo de color al pasar el mouse.');
+  await moreButton.click();
+  assert.equal(await moreButton.evaluate(button => getComputedStyle(button).backgroundColor), moreColor, 'Más opciones no debe mostrar un fondo naranja al abrirse.');
+  await moreButton.click();
+  assert.deepEqual(await page.locator('.controller-buttons button').evaluateAll(buttons => buttons.filter(button => button.scrollWidth > button.clientWidth + 1).map(button => button.textContent)), [], 'Las etiquetas del menú deben caber en el ancho reducido.');
 
   const zoomFrames = await captureFrames(page,
     () => page.getByRole('button', { name: 'Zoom 100%', exact: true }).click(),
     () => page.getByRole('button', { name: 'Zoom 150%', exact: true }).waitFor());
-  assert.equal(zoomFrames.some(frame => frame.zoom && (frame.width !== 560 || frame.height !== 475)), false, 'La vista ampliada se dibujó con dimensiones incorrectas.');
+  assert.equal(zoomFrames.some(frame => frame.zoom && (frame.width !== 522 || frame.height !== 475)), false, 'La vista ampliada se dibujó con dimensiones incorrectas.');
   for (const zoom of [150, 200, 250]) {
     await page.getByRole('button', { name: `Zoom ${zoom}%`, exact: true }).click();
     await page.getByRole('button', { name: `Zoom ${zoom + 50}%`, exact: true }).waitFor();

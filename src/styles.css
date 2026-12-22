@@ -467,14 +467,14 @@ input[type='range'] { min-height: 28px; }
 .controller-more-menu button { min-height: 24px; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 2px 4px; border-radius: 6px; color: var(--text); background: transparent; font-size: 11px; line-height: 1.2; }
 .controller-more-menu button span { min-width: 0; overflow-wrap: anywhere; }
 .controller-more-menu button:focus-visible { outline-offset: -1px; }
-.controller-more-menu button:is(:hover,:focus-visible) { background: var(--surface); }
-.controller-more[aria-expanded='true'] { color: var(--focus-ring); background: var(--selection); }
+.controller-more-menu button:focus-visible { background: var(--surface); }
+.controller .icon-button:hover { background: transparent; color: var(--muted); }
+.controller-more[aria-expanded='true'] { color: var(--text); background: transparent; }
 @media (max-width: 345px) { .controller-status { padding-inline: 0; }.controller-status-actions { gap: 3px; }.controller-status-actions > strong { font-size: 15px; }.controller-more-menu button svg { display: none; } }
 .live-dot, .paused-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
 .paused-dot { background: #cda94e; }
 .controller-buttons { display: flex; gap: 5px; }
 .controller-buttons button { flex: 1; min-width: 0; border-radius: var(--radius-control); height: 52px; padding: 3px; display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; background: var(--soft); }
-.controller-buttons button:hover { filter: brightness(.95); }
 .controller-buttons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
 .controller-buttons .stop { background: var(--action); color: white; }
 .controller-buttons .muted-control { color: var(--muted); }
