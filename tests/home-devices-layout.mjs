@@ -18,6 +18,14 @@ try{
  assert.equal(await page.evaluate(()=>innerWidth),380);
  for(const theme of ['light','dark']){
   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+  await page.waitForTimeout(200);
+  for (const name of ['cámara','micrófono']) {
+   const choice=page.getByRole('button',{name:`Seleccionar ${name}`,exact:true});
+   await page.mouse.move(0,0);
+   const resting=await choice.locator('strong').evaluate(element=>getComputedStyle(element).color);
+   await choice.hover();
+   assert.equal(await choice.locator('strong').evaluate(element=>getComputedStyle(element).color),resting,`${name} cambia de color al pasar el mouse en tema ${theme}`);
+  }
   for(const device of ['cámara','cámara','micrófono','micrófono']){
    await page.waitForTimeout(200);
    await page.evaluate(()=>{

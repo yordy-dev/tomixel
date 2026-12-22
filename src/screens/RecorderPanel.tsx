@@ -117,7 +117,7 @@ export function RecorderPanel({ config, state, source, saving, change, navigate,
       </div>
     </div>
     </div>
-    <button className="primary record-button" data-tour="record" onClick={start} disabled={!ready}><span className="record-dot" aria-hidden="true" />{lowSpace ? 'Espacio insuficiente' : preparing ? 'Preparando dispositivos…' : 'Iniciar grabación'}</button>
+    <button className="primary record-button" data-tour="record" onClick={start} disabled={!ready}><span className="record-screen-icon" aria-hidden="true"><Monitor size={19} strokeWidth={2.1} /></span>{lowSpace ? 'Espacio insuficiente' : preparing ? 'Preparando dispositivos…' : 'Iniciar grabación'}</button>
     <footer className="panel-footer">
       <button data-tour="settings" onClick={() => navigate('settings')}><SlidersHorizontal size={18} />Ajustes</button>
       <button onClick={() => s.teleprompterText.trim() ? void window.desktop.showTeleprompter().catch(() => navigate('settings-teleprompter')) : navigate('settings-teleprompter')}><ScrollText size={18} />Teleprompter</button>
